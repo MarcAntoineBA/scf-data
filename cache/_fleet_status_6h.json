@@ -1,14 +1,14 @@
 {
  "bucket": "6h",
  "run": {
-  "ts": "2026-11-28T22:12:51Z",
+  "ts": "2026-11-29T10:09:49Z",
   "total": 34,
-  "ok": 32,
-  "secs": 4184.4,
-  "changed": 88,
-  "versionnes": 79,
+  "ok": 31,
+  "secs": 4612.9,
+  "changed": 87,
+  "versionnes": 78,
   "pieces_jointes": 9,
-  "absents": 41,
+  "absents": 42,
   "muets": [],
   "failed": [
    {
@@ -16,10 +16,14 @@
     "why": "[reserves] sources critiques manquantes - rien n'est ecrit"
    },
    {
+    "job": "hydrocarbures",
+    "why": "dépassement du plafond (75 min)"
+   },
+   {
     "job": "tradfihist",
-    "why": "[ALERTE] RIEN COLLECTE : ok=0 kept=1 fail=16 (tentes=17) ; tradfi_hist_cache.json NON reecrit, updated reste '2026-11-28 10:46', donnees du 2026-09-11 ; causes : macrotrends : 3 x HTTP 403 d'affilee ("
+    "why": "[ALERTE] source(s) en panne, cache ecrit PARTIELLEMENT a jour (ok=12 kept=4 fail=16 (tentes=32)) : macrotrends : 3 x HTTP 403 d'affilee (defi anti-robot Cloudflare « Just a moment ») -> US abandonne p"
    }
   ]
  },
- "updated": "2026-11-28T22:12:51Z"
+ "updated": "2026-11-29T10:09:49Z"
 }
