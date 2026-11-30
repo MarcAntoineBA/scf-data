@@ -1,18 +1,21 @@
 {
  "bucket": "1h",
  "run": {
-  "ts": "2026-11-30T00:23:15Z",
+  "ts": "2026-11-30T08:30:30Z",
   "total": 26,
-  "ok": 26,
-  "secs": 721.6,
+  "ok": 25,
+  "secs": 781.6,
   "changed": 45,
   "versionnes": 33,
   "pieces_jointes": 12,
   "absents": 41,
-  "muets": [
-   "l1valuation (2.3 h)"
-  ],
-  "failed": []
+  "muets": [],
+  "failed": [
+   {
+    "job": "l1valuation",
+    "why": "[L1] REFUS d'écrire : 0/15 tokens avec MCap (cache précédent : 15) — source muette ou plafond d'appels atteint. Le cache précédent est conservé."
+   }
+  ]
  },
- "updated": "2026-11-30T00:23:15Z"
+ "updated": "2026-11-30T08:30:30Z"
 }
