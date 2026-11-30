@@ -1,11 +1,13 @@
 {
- "en_panne": false,
- "depuis": null,
- "derniere_alerte": 1795959403.55643,
- "motifs": [],
- "verifie_le": "2026-11-30 03:35 UTC",
+ "en_panne": true,
+ "depuis": 1796053878.6254134,
+ "derniere_alerte": 1796053878.6254134,
+ "motifs": [
+  "prediction_markets_cache.json : 17.7 h (seuil 6 h) — Prediction Markets : bandeau « Collecte figée »"
+ ],
+ "verifie_le": "2026-11-30 15:51 UTC",
  "rattrapages": {
-  "collect-1h.yml": 1795989084.0229068,
+  "collect-1h.yml": 1796053878.6254134,
   "collect-6h.yml": 1795853325.8890247
  }
 }
