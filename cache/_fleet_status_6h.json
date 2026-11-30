@@ -1,25 +1,31 @@
 {
  "bucket": "6h",
  "run": {
-  "ts": "2026-11-29T22:38:29Z",
+  "ts": "2026-11-30T11:31:15Z",
   "total": 34,
-  "ok": 32,
-  "secs": 4530.9,
-  "changed": 88,
-  "versionnes": 79,
+  "ok": 31,
+  "secs": 5546.2,
+  "changed": 87,
+  "versionnes": 78,
   "pieces_jointes": 9,
-  "absents": 42,
-  "muets": [],
+  "absents": 41,
+  "muets": [
+   "tradfi-growth (12.9 h)"
+  ],
   "failed": [
+   {
+    "job": "atlasmaritime",
+    "why": "RuntimeError: échec requête après 4 essais : ArcGIS error: {'code': 400, 'message': 'Invalid URL', 'details': ['Invalid URL']}"
+   },
    {
     "job": "reservesorust",
     "why": "[reserves] sources critiques manquantes - rien n'est ecrit"
    },
    {
-    "job": "hydrocarbures",
-    "why": "dépassement du plafond (75 min)"
+    "job": "tradfihist",
+    "why": "[ALERTE] source(s) en panne, cache ecrit PARTIELLEMENT a jour (ok=344 kept=201 fail=16 (tentes=561)) : macrotrends : 3 x HTTP 403 d'affilee (defi anti-robot Cloudflare « Just a moment ») -> US abandon"
    }
   ]
  },
- "updated": "2026-11-29T22:38:29Z"
+ "updated": "2026-11-30T11:31:15Z"
 }
