@@ -1,17 +1,15 @@
 {
  "bucket": "6h",
  "run": {
-  "ts": "2026-11-30T11:31:15Z",
+  "ts": "2026-12-01T05:13:51Z",
   "total": 34,
   "ok": 31,
-  "secs": 5546.2,
+  "secs": 4498.5,
   "changed": 87,
-  "versionnes": 78,
-  "pieces_jointes": 9,
+  "versionnes": 79,
+  "pieces_jointes": 8,
   "absents": 41,
-  "muets": [
-   "tradfi-growth (12.9 h)"
-  ],
+  "muets": [],
   "failed": [
    {
     "job": "atlasmaritime",
@@ -23,9 +21,9 @@
    },
    {
     "job": "tradfihist",
-    "why": "[ALERTE] source(s) en panne, cache ecrit PARTIELLEMENT a jour (ok=344 kept=201 fail=16 (tentes=561)) : macrotrends : 3 x HTTP 403 d'affilee (defi anti-robot Cloudflare « Just a moment ») -> US abandon"
+    "why": "[ALERTE] RIEN COLLECTE : ok=0 kept=1 fail=16 (tentes=17) ; tradfi_hist_cache.json NON reecrit, updated reste '2026-11-30 11:30', donnees du 2026-09-11 ; causes : macrotrends : 3 x HTTP 403 d'affilee ("
    }
   ]
  },
- "updated": "2026-11-30T11:31:15Z"
+ "updated": "2026-12-01T05:13:51Z"
 }
