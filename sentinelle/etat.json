@@ -1,14 +1,11 @@
 {
- "en_panne": true,
- "depuis": 1796053878.6254134,
+ "en_panne": false,
+ "depuis": null,
  "derniere_alerte": 1796108737.894818,
- "motifs": [
-  "macro_calendar_cache.json : 17.1 h (seuil 6 h) — calendrier macro",
-  "bloc « fondamentaux » (tradfi_fundamentals_cache.js) : 36.2 h (tolérance 28 h) — bandeau « Données datées de 36.2h » sur la page"
- ],
- "verifie_le": "2026-12-01 07:05 UTC",
+ "motifs": [],
+ "verifie_le": "2026-12-02 04:45 UTC",
  "rattrapages": {
-  "collect-1h.yml": 1796108737.894818,
+  "collect-1h.yml": 1796186697.0563796,
   "collect-6h.yml": 1795853325.8890247
  }
 }
