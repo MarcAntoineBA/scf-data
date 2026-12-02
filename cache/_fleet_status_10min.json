@@ -1,27 +1,23 @@
 {
  "bucket": "10min",
  "run": {
-  "ts": "2026-12-02T21:01:43Z",
+  "ts": "2026-12-02T21:05:48Z",
   "total": 6,
-  "ok": 4,
-  "secs": 40.2,
-  "changed": 10,
-  "versionnes": 10,
-  "pieces_jointes": 0,
+  "ok": 5,
+  "secs": 152.5,
+  "changed": 24,
+  "versionnes": 18,
+  "pieces_jointes": 6,
   "absents": 47,
   "muets": [
-   "trackerstf (15.0 h)"
+   "trackerstf (15.1 h)"
   ],
   "failed": [
    {
     "job": "hlaccount",
     "why": "script absent"
-   },
-   {
-    "job": "orderflow.funding",
-    "why": "RuntimeError: source injoignable après 3 tentatives : HTTPSConnectionPool(host='api.loris.tools', port=443): Max retries exceeded with url: /funding (Caused by SSLError(SSLError(1, '[SSL: SSLV3_ALERT_"
    }
   ]
  },
- "updated": "2026-12-02T21:01:43Z"
+ "updated": "2026-12-02T21:05:48Z"
 }
