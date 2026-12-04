@@ -1,13 +1,13 @@
 {
  "bucket": "6h",
  "run": {
-  "ts": "2026-12-04T09:36:56Z",
+  "ts": "2026-12-04T22:48:39Z",
   "total": 34,
   "ok": 31,
-  "secs": 4588.5,
-  "changed": 88,
-  "versionnes": 78,
-  "pieces_jointes": 10,
+  "secs": 4588.3,
+  "changed": 86,
+  "versionnes": 79,
+  "pieces_jointes": 7,
   "absents": 42,
   "muets": [],
   "failed": [
@@ -21,9 +21,9 @@
    },
    {
     "job": "tradfihist",
-    "why": "[ALERTE] source(s) en panne, cache ecrit PARTIELLEMENT a jour (ok=1 kept=1 fail=16 (tentes=18)) : macrotrends : 3 x HTTP 403 d'affilee (defi anti-robot Cloudflare « Just a moment ») -> US abandonne po"
+    "why": "[ALERTE] RIEN COLLECTE : ok=0 kept=1 fail=16 (tentes=17) ; tradfi_hist_cache.json NON reecrit, updated reste '2026-12-04 09:36', donnees du 2026-09-11 ; causes : macrotrends : 3 x HTTP 403 d'affilee ("
    }
   ]
  },
- "updated": "2026-12-04T09:36:56Z"
+ "updated": "2026-12-04T22:48:39Z"
 }
