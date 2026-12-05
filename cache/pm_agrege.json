@@ -9,28 +9,53 @@
    "polymarket": {
     "id": "153719",
     "question": "Will Satoshi move any Bitcoin by...?",
-    "prob": 0.205,
-    "volume": 7699901.264925,
-    "liquidite": 312004.8068,
+    "prob": 0.305,
+    "volume": 11300729.686726,
+    "liquidite": 230889.93578,
     "url": "https://polymarket.com/event/will-satoshi-move-any-bitcoin-in-2026"
    },
    "kalshi": {
     "ticker": "KXSATOSHIBTCYEAR-27",
     "titre": "Will Satoshi move any Bitcoin by 2027?",
-    "mid": 0.045,
-    "bid": 0.04,
-    "ask": 0.05,
-    "volume": 1937588.36
+    "mid": 0.175,
+    "bid": 0.17,
+    "ask": 0.18,
+    "volume": 2248531.92
    },
    "mesures": {
-    "consensus_pondere_volume": 0.1728,
-    "ecart_points": -16.0,
+    "consensus_pondere_volume": 0.2834,
+    "ecart_points": -13.0,
     "sens": "Polymarket plus haut",
     "cout_execution_kalshi_points": 1.0,
-    "ecart_net_de_cout_points": 15.0,
+    "ecart_net_de_cout_points": 12.0,
     "actionnable": true,
     "avertissement_cout": "le coût d'exécution Polymarket n'est PAS mesuré (pas de carnet publié) : l'écart net est un PLAFOND, le gain réel est plus faible"
    }
+  },
+  {
+   "id": "clarity-act-58-senateurs",
+   "libelle": "Plus de 58 sénateurs votent pour la loi crypto",
+   "equivalence": "forte",
+   "note_reglement": "MÊME SEUIL CHIFFRÉ (58) et même critère : nombre de sénateurs votant « Yea » sur le premier vote de passage d'une loi de structure de marché crypto avant le 1er janvier 2027. Kalshi nomme sa source (Library of Congress), Polymarket ne la nomme pas — sur un vote du Sénat, le décompte officiel ne prête pas à deux lectures. ⚠ L'issue Polymarket « Above 58 » est la FAVORITE d'un marché à issues multiples : si elle change, l'agrégation se suspend d'elle-même.",
+   "declare_le": "2026-08-13",
+   "polymarket": {
+    "id": "769594",
+    "question": "How many Senators will vote for the Clarity Act?",
+    "prob": 0.0295,
+    "volume": 146007.300517,
+    "liquidite": 13736.14293,
+    "url": "https://polymarket.com/event/how-many-senators-will-vote-for-the-clarity-act-20260729193533306"
+   },
+   "kalshi": {
+    "ticker": "KXVOTECLARITY-26MAY16-T58",
+    "titre": "How many Senate members will vote Yea on a crypto market structure bill (as defined in KXCRYPTOSTRUCTURE)?",
+    "mid": null,
+    "bid": 0.0,
+    "ask": 0.03,
+    "volume": 19852.67
+   },
+   "mesures": null,
+   "pourquoi_pas_de_consensus": "équivalence FORTE, mais aucun prix exploitable côté Kalshi en ce moment (carnet vide ou à un seul côté). Rien n'est calculé cette fois-ci ; la paire reste valide et repassera dès que le carnet se reforme."
   },
   {
    "id": "defaut-us-2026",
@@ -43,7 +68,7 @@
     "question": "US defaults on debt by 2027?",
     "prob": 0.0055,
     "volume": 20882.746544,
-    "liquidite": 7017.09855,
+    "liquidite": 7108.54658,
     "url": "https://polymarket.com/event/us-defaults-on-debt-by-2027"
    },
    "kalshi": {
@@ -59,11 +84,10 @@
   }
  ],
  "lacunes": [
-  "paire « Plus de 58 sénateurs votent pour la loi crypto » : l'issue cotée sur Polymarket est passée de « Above 58 » (déclarée) à « Above 68 » — les deux contrats ne portent plus sur le même seuil, agrégation SUSPENDUE jusqu'à re-déclaration",
   "paire « Prochain modèle Mythos d'Anthropic avant le 1er octobre 2026 » : le marché Polymarket a disparu du cache (expiré, réglé ou renommé) — non agrégée",
   "paire « Fed 2026 : une hausse (Polymarket) contre un niveau (Kalshi) » : le marché Polymarket a disparu du cache (expiré, réglé ou renommé) — non agrégée",
-  "paire « Taux hypothécaire 30 ans en 2026 (sens opposés) » : l'issue cotée sur Polymarket est passée de « ↑ 6.75% » (déclarée) à « ↑ 7.50% » — les deux contrats ne portent plus sur le même seuil, agrégation SUSPENDUE jusqu'à re-déclaration"
+  "paire « Taux hypothécaire 30 ans en 2026 (sens opposés) » : l'issue cotée sur Polymarket est passée de « ↑ 6.75% » (déclarée) à « ↓ 7.00% » — les deux contrats ne portent plus sur le même seuil, agrégation SUSPENDUE jusqu'à re-déclaration"
  ],
- "generated_at": "2026-12-05T07:54:50+00:00",
+ "generated_at": "2026-12-05T14:47:06+00:00",
  "paires_declarees": 6
 }
