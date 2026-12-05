@@ -1,7 +1,7 @@
 {
  "bucket": "5min",
  "run": {
-  "ts": "2026-12-05T14:54:08Z",
+  "ts": "2026-12-05T14:59:08Z",
   "total": 6,
   "ok": 4,
   "secs": 120.0,
@@ -9,7 +9,9 @@
   "versionnes": 8,
   "pieces_jointes": 0,
   "absents": 54,
-  "muets": [],
+  "muets": [
+   "earningscal (2.0 h)"
+  ],
   "failed": [
    {
     "job": "hlflow",
@@ -21,5 +23,5 @@
    }
   ]
  },
- "updated": "2026-12-05T14:54:08Z"
+ "updated": "2026-12-05T14:59:08Z"
 }
