@@ -1,11 +1,15 @@
 {
- "en_panne": false,
- "depuis": null,
- "derniere_alerte": 1796423910.5024185,
- "motifs": [],
- "verifie_le": "2026-12-05 04:31 UTC",
+ "en_panne": true,
+ "depuis": 1796481198.021003,
+ "derniere_alerte": 1796481198.021003,
+ "motifs": [
+  "macro_calendar_cache.json : 11.8 h (seuil 6 h) — calendrier macro",
+  "prediction_markets_cache.json : 12.9 h (seuil 6 h) — Prediction Markets : bandeau « Collecte figée »",
+  "bloc « secteurs » (secteurs_mondiaux.js) : 32.5 h (tolérance 32 h) — bandeau « Données datées de 32.5h » sur la page"
+ ],
+ "verifie_le": "2026-12-05 14:33 UTC",
  "rattrapages": {
-  "collect-1h.yml": 1796445110.6189477,
+  "collect-1h.yml": 1796481198.021003,
   "collect-6h.yml": 1796364643.5401914
  }
 }
