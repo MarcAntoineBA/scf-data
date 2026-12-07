@@ -1,21 +1,18 @@
 {
  "bucket": "1h",
  "run": {
-  "ts": "2026-12-06T22:03:54Z",
+  "ts": "2026-12-07T03:44:28Z",
   "total": 26,
-  "ok": 25,
-  "secs": 624.4,
+  "ok": 26,
+  "secs": 864.1,
   "changed": 45,
-  "versionnes": 33,
-  "pieces_jointes": 12,
+  "versionnes": 32,
+  "pieces_jointes": 13,
   "absents": 40,
-  "muets": [],
-  "failed": [
-   {
-    "job": "l1valuation",
-    "why": "[L1] REFUS d'écrire : 0/15 tokens avec MCap (cache précédent : 15) — source muette ou plafond d'appels atteint. Le cache précédent est conservé."
-   }
-  ]
+  "muets": [
+   "crypto-pe-hist (5.7 h)"
+  ],
+  "failed": []
  },
- "updated": "2026-12-06T22:03:54Z"
+ "updated": "2026-12-07T03:44:28Z"
 }
