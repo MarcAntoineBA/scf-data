@@ -1,13 +1,13 @@
 {
  "bucket": "daily",
  "run": {
-  "ts": "2026-12-08T16:48:02Z",
+  "ts": "2026-12-09T19:25:59Z",
   "total": 42,
-  "ok": 37,
-  "secs": 2996.1,
-  "changed": 2863,
-  "versionnes": 2851,
-  "pieces_jointes": 12,
+  "ok": 32,
+  "secs": 3712.0,
+  "changed": 2630,
+  "versionnes": 2623,
+  "pieces_jointes": 7,
   "absents": 42,
   "muets": [],
   "failed": [
@@ -30,8 +30,28 @@
    {
     "job": "tradfi.gamma",
     "why": "aucune chaîne fraîche — fichiers laissés intacts"
+   },
+   {
+    "job": "univers",
+    "why": "ValueError: max() iterable argument is empty"
+   },
+   {
+    "job": "marche",
+    "why": "[fatal] 0 sociétés collectées contre 36476 au passage précédent, soit 100 % de moins. Aucune cause normale — jour férié, place fermée — ne fait perdre un quart de l'univers. On garde les fragments exi"
+   },
+   {
+    "job": "intlfunda",
+    "why": "[fatal] univers de marche demande mais vide : univers_actions.json ou marche_NN.json manquent dans le cache. Le collecteur de marche a-t-il tourne avant celui-ci ?"
+   },
+   {
+    "job": "screener",
+    "why": "[fatal] l'univers ne marque aucune cotation principale."
+   },
+   {
+    "job": "secteursmonde",
+    "why": "[fatal] l'univers ne marque aucune cotation principale."
    }
   ]
  },
- "updated": "2026-12-08T16:48:02Z"
+ "updated": "2026-12-09T19:25:59Z"
 }
