@@ -1,14 +1,18 @@
 {
  "en_panne": true,
  "depuis": 1796481198.021003,
- "derniere_alerte": 1796706868.3753345,
+ "derniere_alerte": 1796784526.559363,
  "motifs": [
-  "macro_calendar_cache.json : 55.8 h (seuil 6 h) — calendrier macro",
-  "prediction_markets_cache.json : 21.8 h (seuil 6 h) — Prediction Markets : bandeau « Collecte figée »"
+  "macro_calendar_cache.json : 65.6 h (seuil 6 h) — calendrier macro",
+  "prediction_markets_cache.json : 31.6 h (seuil 6 h) — Prediction Markets : bandeau « Collecte figée »",
+  "crypto_etf_cache.json : 10.1 h (seuil 8 h) — flux ETF crypto",
+  "global_markets_cache.json : 10.1 h (seuil 8 h) — marchés mondiaux",
+  "bloc « fondamentaux » (tradfi_fundamentals_cache.js) : 37.2 h (tolérance 28 h) — bandeau « Données datées de 37.2h » sur la page",
+  "bloc « secteurs » (secteurs_mondiaux.js) : 34.2 h (tolérance 32 h) — bandeau « Données datées de 34.2h » sur la page"
  ],
- "verifie_le": "2026-12-08 16:57 UTC",
+ "verifie_le": "2026-12-09 02:48 UTC",
  "rattrapages": {
   "collect-1h.yml": 1796509477.240938,
-  "collect-6h.yml": 1796749061.3152344
+  "collect-6h.yml": 1796784526.559363
  }
 }
