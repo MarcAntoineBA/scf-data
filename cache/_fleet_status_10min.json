@@ -1,29 +1,23 @@
 {
  "bucket": "10min",
  "run": {
-  "ts": "2026-12-09T13:16:48Z",
+  "ts": "2026-12-09T13:26:11Z",
   "total": 6,
-  "ok": 3,
-  "secs": 178.2,
-  "changed": 10,
-  "versionnes": 9,
+  "ok": 5,
+  "secs": 138.6,
+  "changed": 19,
+  "versionnes": 18,
   "pieces_jointes": 1,
   "absents": 47,
-  "muets": [],
+  "muets": [
+   "trackerstf (9.4 h)"
+  ],
   "failed": [
    {
     "job": "hlaccount",
     "why": "script absent"
-   },
-   {
-    "job": "trackerstf",
-    "why": "[fatal] réseau coupé : 25 requêtes KO consécutives"
-   },
-   {
-    "job": "treasury",
-    "why": "[treasury] FATAL: ETH-USD vide/trop court — cache existant conservé"
    }
   ]
  },
- "updated": "2026-12-09T13:16:48Z"
+ "updated": "2026-12-09T13:26:11Z"
 }
