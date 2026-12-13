@@ -1,16 +1,16 @@
 {
  "bucket": "daily",
  "run": {
-  "ts": "2026-12-12T21:13:23Z",
+  "ts": "2026-12-13T20:08:22Z",
   "total": 42,
   "ok": 31,
-  "secs": 3984.4,
-  "changed": 2115,
-  "versionnes": 2108,
-  "pieces_jointes": 7,
+  "secs": 2196.7,
+  "changed": 2633,
+  "versionnes": 2625,
+  "pieces_jointes": 8,
   "absents": 42,
   "muets": [
-   "gtrends.serpapi (100.4 h)"
+   "gtrends.serpapi (123.3 h)"
   ],
   "failed": [
    {
@@ -55,9 +55,9 @@
    },
    {
     "job": "secteursmondiaux",
-    "why": "[refus] fragments de marche vieux de 100 h (seuil 48 h) dans ~/Library/Caches/site_crypto_finance : on ne publie pas un agregat perime sous une date du jour. Fichier precedent conserve."
+    "why": "[refus] fragments de marche vieux de 123 h (seuil 48 h) dans ~/Library/Caches/site_crypto_finance : on ne publie pas un agregat perime sous une date du jour. Fichier precedent conserve."
    }
   ]
  },
- "updated": "2026-12-12T21:13:23Z"
+ "updated": "2026-12-13T20:08:22Z"
 }
