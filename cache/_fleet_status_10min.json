@@ -1,27 +1,23 @@
 {
  "bucket": "10min",
  "run": {
-  "ts": "2026-12-13T14:17:58Z",
+  "ts": "2026-12-13T14:22:44Z",
   "total": 6,
-  "ok": 4,
-  "secs": 62.4,
-  "changed": 12,
-  "versionnes": 11,
-  "pieces_jointes": 1,
+  "ok": 5,
+  "secs": 141.2,
+  "changed": 23,
+  "versionnes": 18,
+  "pieces_jointes": 5,
   "absents": 47,
   "muets": [
-   "trackerstf (7.7 h)"
+   "trackerstf (7.8 h)"
   ],
   "failed": [
-   {
-    "job": "atlascyber.live",
-    "why": "[cyber] moins de la moitié des services lisibles (11/30) : cache gardé"
-   },
    {
     "job": "hlaccount",
     "why": "script absent"
    }
   ]
  },
- "updated": "2026-12-13T14:17:58Z"
+ "updated": "2026-12-13T14:22:44Z"
 }
