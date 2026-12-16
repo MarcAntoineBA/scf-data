@@ -1189,6 +1189,49 @@ from fondamentaux_communs import (
 
 
 
+# ── LES DATES D'INTRODUCTION EN BOURSE (16/12/2026) ──────────────────────
+# Une requête au screener de stockanalysis (champ `ipoDate`, rempli pour 3 026
+# cotations américaines). ⚠ AVEC UN EN-TÊTE DE NAVIGATEUR ORDINAIRE, PAS `UA` :
+# celui-ci porte le contact exigé par la SEC, qui n'a rien à faire ailleurs.
+# Une requête ratée rend {} : le comportement d'avant, rien de plus.
+DATES_INTRODUCTION = {}
+MCAP_AVANT_COTATION = "pas encore cotée à la clôture (introduction le %s)"
+_UA_NAVIGATEUR = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+
+
+def lire_dates_introduction(d):
+    """{symbole: AAAA-MM-JJ} depuis la réponse du screener ; {} si illisible."""
+    x = (d or {}).get("data", d) if isinstance(d, dict) else None
+    if isinstance(x, dict) and "data" in x:
+        x = x["data"]
+    out = {}
+    for sym, v in (x or {}).items():
+        jour = (v or {}).get("ipoDate") if isinstance(v, dict) else None
+        if isinstance(jour, str) and len(jour) >= 10:
+            out[sym] = jour[:10]
+    return out
+
+
+def charger_dates_introduction():
+    url = "https://stockanalysis.com/_api/endpoints/screener/data-points?type=s&ids=ipoDate"
+    try:
+        req = urllib.request.Request(url, headers={
+            "User-Agent": _UA_NAVIGATEUR, "Accept-Encoding": "gzip",
+            "Accept": "application/json,text/plain,*/*"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read()
+            if r.headers.get("Content-Encoding") == "gzip":
+                raw = gzip.decompress(raw)
+        out = lire_dates_introduction(json.loads(raw))
+    except Exception as e:
+        print("[warn] dates d'introduction illisibles (%s) : règle avant cotation inactive"
+              % str(e)[:80])
+        return {}
+    print("[info] dates d'introduction en Bourse : %d cotations" % len(out))
+    return out
+
+
 def charger_cours():
     """{symbole: [(horodatage_s, cours), …]} — l'historique déjà collecté.
 
@@ -1244,12 +1287,15 @@ def _dernier_cours(serie):
     return px, datetime.fromtimestamp(quand, timezone.utc).strftime("%Y-%m-%d")
 
 
-def _cours_au(serie, fin_iso):
+def _cours_au(serie, fin_iso, avant_seulement=False):
     """Le cours de clôture le plus proche d'une date d'arrêté, à 45 jours près.
 
     Au-delà de quarante-cinq jours, on rend None : un cours vieux d'un trimestre
     associé à un bilan produirait une capitalisation, donc un WACC, qui ne
     correspond à aucun moment réel.
+
+    `avant_seulement` : seulement les cours du jour de la clôture ou d'AVANT —
+    avant l'introduction en Bourse, le plus proche serait le premier d'après.
     """
     if not serie:
         return None
@@ -1265,6 +1311,8 @@ def _cours_au(serie, fin_iso):
             continue
         if t > 1e11:          # certaines séries sont en millisecondes
             t = t / 1000.0
+        if avant_seulement and t >= cible + 86400:
+            continue
         e = abs(t - cible)
         if ecart is None or e < ecart:
             ecart, best = e, c
@@ -1461,8 +1509,9 @@ def _est_financiere(secteur):
 
 def construire(facts, mcap_usd=None, beta=None, cours=None,
                variations=None, jour_marche=None, secteur=None,
-               avec_trimestres=True, cours_cotation=None, cik=None):
+               avec_trimestres=True, cours_cotation=None, cik=None, symbole=None):
     _DEVISES_VUES.clear()
+    ipo = DATES_INTRODUCTION.get(symbole) if symbole else None
     # La devise se décide AVANT de lire quoi que ce soit, et s'impose ensuite à
     # tous les postes monétaires : c'est la seule façon de garantir qu'un tableau
     # ne mêle pas deux monnaies.
@@ -1988,13 +2037,24 @@ def construire(facts, mcap_usd=None, beta=None, cours=None,
 
         # WACC de l'exercice : capitalisation reconstituée au cours de clôture,
         # dette du bilan, intérêts et impôt réellement payés cette année-là.
+        #
+        # ⚠ PAS DE CAPITALISATION INVENTÉE AVANT LA COTATION (16/12/2026). Une
+        # introduction récente dépose ses exercices d'avant : NHP, cotée le
+        # 22/04/2026, recevait sur son exercice 2025 la capitalisation du jour ;
+        # OMSE, close le 31/03/2025 et cotée le 13/05, le cours de 43 jours APRÈS.
+        # Avant la date d'introduction, seul un cours réel du jour de la clôture
+        # ou d'avant compte ; sinon le champ reste vide et dit pourquoi. Même
+        # règle que le collecteur international (Anthropic : cours/CA de 348×).
         mc = None
+        avant_cotation = bool(ipo and e.get("fin") and str(e["fin"])[:10] < ipo)
         if cours and e.get("shares_diluted"):
-            px = _cours_au(cours, e["fin"])
+            px = _cours_au(cours, e["fin"], avant_seulement=avant_cotation)
             if px:
                 mc = px * e["shares_diluted"]
-        if mc is None and i == len(exercices) - 1:
+        if mc is None and not avant_cotation and i == len(exercices) - 1:
             mc = mcap_usd          # dernier exercice : la capitalisation du jour
+        if mc is None and avant_cotation:
+            e["mcap_source"] = MCAP_AVANT_COTATION % ipo
         e["mcap_estime"] = round(mc) if mc else None
         e["wacc"] = _wacc(mc, e.get("dette_totale"), e.get("interest_expense"),
                           e.get("_taux_nopat"), beta)
@@ -2019,8 +2079,16 @@ def construire(facts, mcap_usd=None, beta=None, cours=None,
     # se calcule dans la boucle ci-dessus, donc avant que ces capitalisations
     # n'existent. Sans ce second passage, l'exercice gagnerait sa capitalisation
     # et pas le coût du capital qui en dépend — le contraire du but.
+    # ⚠ UNE ANCRE N'EXISTE PAS AVANT LA COTATION : son rapport de cours se lit à
+    # ±180 jours, donc après l'introduction pour une clôture d'avant (IREN :
+    # exercice clos le 30/06/2021, cotée le 17/11/2021).
     if combler_mcap_par_ancres(exercices, variations, jour_marche):
         for e in exercices:
+            if ipo and e.get("mcap_source") == "ancre" and str(e.get("fin") or "")[:10] < ipo:
+                e["mcap_estime"] = None
+                e["mcap_source"] = MCAP_AVANT_COTATION % ipo
+                e.pop("mcap_ecart_jours", None)
+                continue
             if e.get("mcap_source") != "ancre":
                 continue
             e["wacc"] = _wacc(e.get("mcap_estime"), e.get("dette_totale"),
@@ -3989,6 +4057,7 @@ def main():
     print(f"[info] correspondance SEC : {len(cik_par_ticker)} tickers")
 
     cours = charger_cours()
+    DATES_INTRODUCTION.update(charger_dates_introduction())
     # La date des cotations de l'univers, pour dater le cours de repli. Une
     # cotation sans date se confondrait avec une cotation du jour.
     jour_univers = None
@@ -4114,7 +4183,7 @@ def main():
                               secteur=meta.get("secteur_suivi"),
                               avec_trimestres=opts["trimestres"],
                               cours_cotation=meta.get("cours_cotation"),
-                              cik=cik)
+                              cik=cik, symbole=sym)
         except DelaiGlobalAtteint:
             # ⚠ CETTE BRANCHE DOIT PRÉCÉDER `except Exception`, ET C'EST LA
             # SÉRIE TRIMESTRIELLE QUI L'A RENDUE NÉCESSAIRE.

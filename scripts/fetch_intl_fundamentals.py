@@ -1576,6 +1576,7 @@ def mcap_par_cloture(ratios, resultat):
 def construire(brut, mcap_usd=None, beta=None, cours=None, fx_dev=None,
                devise=None, variations=None, jour_marche=None,
                tv=None, fx=None, archive=None, symbole=None):
+    ipo = DATES_INTRODUCTION.get(symbole) if symbole else None
     res = brut["resultat"]
     dates = res.get("datekey") or []
     # La ligne « TTM » n'est pas un exercice : c'est un cumul glissant. La
@@ -1947,22 +1948,39 @@ def construire(brut, mcap_usd=None, beta=None, cours=None, fx_dev=None,
         # de clôture, comme côté SEC. Elle est en devise de COTATION, la dette en
         # devise des ÉTATS — on ne les mélange que si les deux coïncident.
         mc = None
-        # ── LA VALEUR PUBLIÉE PASSE AVANT TOUTE RECONSTRUCTION ──
-        # Elle vient de la page des ratios, elle est datée de la clôture, et elle
-        # est déjà ramenée en devise des états. Une reconstruction par cours et
-        # nombre d'actions ne fait au mieux que la retrouver.
+        # ── PAS DE CAPITALISATION INVENTÉE AVANT LA COTATION (16/12/2026) ──
+        # Anthropic, cotée le 19/11/2026, a déposé ses exercices 2023 à 2025 : le
+        # repli « capitalisation du jour » ci-dessous donnait à l'exercice 2025 la
+        # capitalisation de décembre 2026 — un cours/CA de 348× qu'elle n'a jamais
+        # eu, devenu sa « médiane historique » et la base d'un prix juste de
+        # 2 019 $. SpaceX pareil, et 85 autres introductions (mesuré le 16/12 sur
+        # les 512 paquets publiés).
+        #
+        # Avant la date d'introduction, on ne garde que ce qui a été OBSERVÉ :
+        #   · la capitalisation publiée par la source — 36 exercices, tous vrais :
+        #     Kaspi, Super Hi, Public Policy… cotaient déjà à Londres ou à Hong
+        #     Kong avant New York, et la date d'introduction est celle de New York ;
+        #   · un cours de clôture réel, pris AU PLUS TARD le jour de la clôture —
+        #     jamais le premier cours d'après, que la tolérance de 45 jours
+        #     ramassait (Birkenstock : clôture le 30/09/2023, cotée le 11/10) ;
+        # et jamais la capitalisation du jour, ni une ancre. Sans observation, le
+        # champ reste VIDE, et dit pourquoi.
+        avant_cotation = bool(ipo and e.get("fin") and str(e["fin"])[:10] < ipo)
         if e.get("mcap_publie"):
             mc = e["mcap_publie"]
             e["mcap_source"] = e.get("_mcap_base") or "publiée (stockanalysis)"
         if mc is None and cours and e.get("shares_diluted"):
-            px = _en_devise_etats(_cours_au(cours, e["fin"]), e["fin"], fx_dev, devise)
+            px = _en_devise_etats(_cours_au(cours, e["fin"], avant_seulement=avant_cotation),
+                                  e["fin"], fx_dev, devise)
             if px:
                 mc = px * e["shares_diluted"]
                 e["mcap_source"] = "reconstruite (cours de clôture × actions)"
-        if mc is None and i == len(exercices) - 1:
+        if mc is None and not avant_cotation and i == len(exercices) - 1:
             mc = _en_devise_etats(mcap_usd, None, fx_dev, devise)
             if mc:
                 e["mcap_source"] = "capitalisation du jour, ramenée en devise des états"
+        if mc is None and avant_cotation:
+            e["mcap_source"] = MCAP_AVANT_COTATION % ipo
         e["mcap_estime"] = round(mc) if mc else None
         # Le témoin de provenance a servi ; `mcap_source` le dit désormais, et
         # deux champs qui disent la même chose finissent par se contredire.
@@ -1983,8 +2001,17 @@ def construire(brut, mcap_usd=None, beta=None, cours=None, fx_dev=None,
     # se calcule dans la boucle ci-dessus, donc avant que ces capitalisations
     # n'existent. Sans ce second passage, l'exercice gagnerait sa capitalisation
     # et pas le coût du capital qui en dépend — le contraire du but.
+    # ⚠ UNE ANCRE N'EXISTE PAS AVANT LA COTATION. Son rapport de cours se lit à
+    # ±45 jours de la clôture : pour une clôture juste avant l'introduction, le
+    # cours pris est donc forcément d'APRÈS (mesuré le 16/12 : 7 exercices,
+    # Birkenstock, Fluence, Rolls… — clôtures de 2 à 6 semaines avant la cotation).
     if combler_mcap_par_ancres(exercices, variations, jour_marche):
         for e in exercices:
+            if ipo and e.get("mcap_source") == "ancre" and str(e.get("fin") or "")[:10] < ipo:
+                e["mcap_estime"] = None
+                e["mcap_source"] = MCAP_AVANT_COTATION % ipo
+                e.pop("mcap_ecart_jours", None)
+                continue
             if e.get("mcap_source") != "ancre":
                 continue
             e["wacc"] = _wacc(e.get("mcap_estime"), e.get("dette_totale"),
@@ -2201,7 +2228,12 @@ def _cotation_vers_etats(px, dev_cot, dev_etats, fx):
     return px * t_cot / t_eta
 
 
-def _cours_au(serie, fin_iso):
+def _cours_au(serie, fin_iso, avant_seulement=False):
+    """Le cours le plus proche de la clôture, à 45 jours au plus.
+
+    `avant_seulement` : seulement les cours du jour de la clôture ou d'AVANT.
+    Sert avant l'introduction en Bourse, où le cours le plus proche serait le
+    premier d'après — un prix qui n'existait pas à la date de l'exercice."""
     if not serie:
         return None
     try:
@@ -2216,6 +2248,8 @@ def _cours_au(serie, fin_iso):
             continue
         if t > 1e11:
             t = t / 1000.0
+        if avant_seulement and t >= cible + 86400:
+            continue
         d = abs(t - cible)
         if ecart is None or d < ecart:
             ecart, best = d, c
@@ -2284,6 +2318,30 @@ def _taux(par_jour, date_iso):
     if avant:
         return par_jour[max(avant)]
     return par_jour[min(par_jour)]
+
+
+# ── LES DATES D'INTRODUCTION EN BOURSE (16/12/2026) ──────────────────────
+# Une seule requête au point d'entrée du screener, champ `ipoDate`. Mesuré le
+# 16/12 : rempli pour 3 026 des 5 559 cotations américaines, VIDE partout
+# ailleurs (France, Japon, Inde : 0 %). Ailleurs, la règle « pas de
+# capitalisation avant la cotation » ne peut donc pas s'appliquer — c'est dit
+# ici plutôt que supposé. Une requête ratée rend {} : comportement d'avant.
+DATES_INTRODUCTION = {}
+MCAP_AVANT_COTATION = "pas encore cotée à la clôture (introduction le %s)"
+
+
+def charger_dates_introduction():
+    d = _get(BASE + "/_api/endpoints/screener/data-points?type=s&ids=ipoDate")
+    x = (d or {}).get("data", d) if isinstance(d, dict) else None
+    if isinstance(x, dict) and "data" in x:
+        x = x["data"]
+    out = {}
+    for sym, v in (x or {}).items():
+        jour = (v or {}).get("ipoDate") if isinstance(v, dict) else None
+        if isinstance(jour, str) and len(jour) >= 10:
+            out[sym] = jour[:10]
+    print("[info] dates d'introduction en Bourse : %d cotations (américaines seulement)" % len(out))
+    return out
 
 
 def charger_cours():
@@ -2928,6 +2986,7 @@ def main():
         return 1
     print("[info] %s : %d titres" % (quoi, len(univers)))
     cours = charger_cours()
+    DATES_INTRODUCTION.update(charger_dates_introduction())
     fx = charger_fx()
     # La date des cotations de l'univers. Elle date le cours de repli : sans
     # elle, un cours d'il y a six jours se confondrait avec un cours du jour, et
