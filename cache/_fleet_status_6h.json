@@ -1,15 +1,17 @@
 {
  "bucket": "6h",
  "run": {
-  "ts": "2026-12-16T21:16:55Z",
+  "ts": "2026-12-16T23:07:39Z",
   "total": 34,
   "ok": 31,
-  "secs": 4578.3,
+  "secs": 4579.6,
   "changed": 85,
   "versionnes": 78,
   "pieces_jointes": 7,
   "absents": 42,
-  "muets": [],
+  "muets": [
+   "tradfi-growth (12.9 h)"
+  ],
   "failed": [
    {
     "job": "reservesorust",
@@ -25,5 +27,5 @@
    }
   ]
  },
- "updated": "2026-12-16T21:16:55Z"
+ "updated": "2026-12-16T23:07:39Z"
 }
