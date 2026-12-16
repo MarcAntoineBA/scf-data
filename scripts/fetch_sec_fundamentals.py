@@ -1194,6 +1194,9 @@ from fondamentaux_communs import (
 # cotations américaines). ⚠ AVEC UN EN-TÊTE DE NAVIGATEUR ORDINAIRE, PAS `UA` :
 # celui-ci porte le contact exigé par la SEC, qui n'a rien à faire ailleurs.
 # Une requête ratée rend {} : le comportement d'avant, rien de plus.
+# Plus de réinjections que cela : l'univers de marché est cassé (voir main).
+# Normal mesuré le 16/12/2026 : 2 sur tout l'univers ; pendant la panne : 3 135.
+REINJECTION_MAX = 50
 DATES_INTRODUCTION = {}
 MCAP_AVANT_COTATION = "pas encore cotée à la clôture (introduction le %s)"
 _UA_NAVIGATEUR = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -4020,6 +4023,22 @@ def main():
         if rendus:
             print("[info] %d société(s) déjà publiée(s) réinjectée(s) — "
                   "elles avaient quitté l'univers de la source" % rendus)
+        # ── UN UNIVERS AMPUTÉ N'EST PAS UN UNIVERS (16/12/2026) ──
+        # La réinjection ci-dessus est faite pour DEUX sociétés. Du 08 au
+        # 16/12/2026, `univers_actions.json` est arrivé vide (format de la source
+        # changé) : l'univers est tombé de 3 886 à 751 sociétés, et la
+        # réinjection a repris les 3 135 autres SANS AUCUNE donnée de marché —
+        # ni capitalisation, ni variations, ni cours. Reconstruites ainsi, 1 121
+        # sociétés (Apple, Meta, PNC…) ont perdu toutes leurs capitalisations et
+        # 1 427 leur cours, et la fiche d'Apple proposait un « prix juste » à 15 ×
+        # faute de multiple. Au-delà de quelques réinjections, ce n'est plus une
+        # société sortie de l'univers : c'est l'univers qui est cassé, et l'on
+        # n'écrit RIEN — les paquets d'hier valent mieux que des paquets vidés.
+        if rendus > REINJECTION_MAX:
+            print("[fatal] %d société(s) à réinjecter faute d'être dans l'univers de "
+                  "marché (%d présentes) : univers amputé, aucun paquet écrit."
+                  % (rendus, len(univers) - rendus), file=sys.stderr)
+            return 3
 
         quoi = "collecte de marché, cotations américaines principales"
         if opts["tranche"]:
