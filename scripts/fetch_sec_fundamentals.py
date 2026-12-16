@@ -1194,9 +1194,13 @@ from fondamentaux_communs import (
 # cotations américaines). ⚠ AVEC UN EN-TÊTE DE NAVIGATEUR ORDINAIRE, PAS `UA` :
 # celui-ci porte le contact exigé par la SEC, qui n'a rien à faire ailleurs.
 # Une requête ratée rend {} : le comportement d'avant, rien de plus.
-# Plus de réinjections que cela : l'univers de marché est cassé (voir main).
-# Normal mesuré le 16/12/2026 : 2 sur tout l'univers ; pendant la panne : 3 135.
-REINJECTION_MAX = 50
+# Au-delà, l'univers de marché est cassé (voir main). Mesuré le 16/12/2026 :
+# en temps normal 140 réinjectées pour 3 886 présentes (3,6 % — Berkshire, les
+# sociétés en commandite comme Energy Transfer, les petites capitalisations
+# passées sous le seuil des fichiers de marché) ; pendant la panne, 3 135 pour
+# 751 (417 %). La part se lit aussi bien sur une tranche que sur l'univers.
+REINJECTION_MAX = 50          # plancher absolu, pour les très petits univers
+PART_REINJECTION_MAX = 0.25   # au-delà d'un quart de l'univers présent
 DATES_INTRODUCTION = {}
 MCAP_AVANT_COTATION = "pas encore cotée à la clôture (introduction le %s)"
 _UA_NAVIGATEUR = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -4024,7 +4028,7 @@ def main():
             print("[info] %d société(s) déjà publiée(s) réinjectée(s) — "
                   "elles avaient quitté l'univers de la source" % rendus)
         # ── UN UNIVERS AMPUTÉ N'EST PAS UN UNIVERS (16/12/2026) ──
-        # La réinjection ci-dessus est faite pour DEUX sociétés. Du 08 au
+        # La réinjection ci-dessus touche ~4 % de l'univers. Du 08 au
         # 16/12/2026, `univers_actions.json` est arrivé vide (format de la source
         # changé) : l'univers est tombé de 3 886 à 751 sociétés, et la
         # réinjection a repris les 3 135 autres SANS AUCUNE donnée de marché —
@@ -4034,7 +4038,7 @@ def main():
         # faute de multiple. Au-delà de quelques réinjections, ce n'est plus une
         # société sortie de l'univers : c'est l'univers qui est cassé, et l'on
         # n'écrit RIEN — les paquets d'hier valent mieux que des paquets vidés.
-        if rendus > REINJECTION_MAX:
+        if rendus > max(REINJECTION_MAX, PART_REINJECTION_MAX * (len(univers) - rendus)):
             print("[fatal] %d société(s) à réinjecter faute d'être dans l'univers de "
                   "marché (%d présentes) : univers amputé, aucun paquet écrit."
                   % (rendus, len(univers) - rendus), file=sys.stderr)

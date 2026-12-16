@@ -13,8 +13,11 @@ sociétés déjà publiées » — faite pour deux sociétés sorties de la sour
 Reconstruites ainsi pendant huit nuits, 1 121 sociétés (Apple, Meta, PNC…) ont
 perdu toutes leurs capitalisations et 1 427 leur cours. Aucun job rouge.
 
-Le contrôle : au-delà de `REINJECTION_MAX` réinjections, le collecteur sort en
-code 3 et n'écrit aucun fichier ; à deux réinjections (le cas normal), il passe.
+Le contrôle : au-delà de `max(REINJECTION_MAX, PART_REINJECTION_MAX × présentes)`
+réinjections, le collecteur sort en code 3 et n'écrit aucun fichier ; au niveau
+normal mesuré le 16/12 (140 pour 3 886, sur l'univers comme sur une tranche), il
+passe. ⚠ Un premier seuil fixe à 50, calé sur « deux sociétés » mesurées en août,
+aurait bloqué le passage normal : c'est le rejeu réel qui l'a montré.
 
 Sans réseau. Code de sortie 0 si tout tient, 1 sinon.
     python3 tools/test_sec_univers_ampute.py
@@ -74,15 +77,23 @@ def main():
     exige("A2 · aucun fichier écrit", not ecrits, ecrits[:3])
     exige("A3 · arrêt AVANT toute requête", not passe)
 
-    print("B. LE CAS NORMAL — deux sociétés sorties de la source")
-    code, ecrits, passe = _passage(3886, 2)
-    exige("B1 · la garde laisse passer (le collecteur continue)", passe, code)
+    print("B. LE CAS NORMAL — mesuré le 16/12 : 140 réinjectées pour 3 886 présentes")
+    code, ecrits, passe = _passage(3886, 140)
+    exige("B1 · univers entier : la garde laisse passer", passe, code)
+    code, ecrits, passe = _passage(555, 20)
+    exige("B2 · une tranche sur sept (même part) : passe", passe, code)
+    code, ecrits, passe = _passage(107, 448)
+    exige("B3 · une tranche de la panne (107 présentes, 448 à réinjecter) : refus",
+          code == 3 and not passe and not ecrits, code)
 
     print("C. LE SEUIL EST CELUI DU COLLECTEUR")
-    code, _, passe = _passage(3886, S.REINJECTION_MAX)
+    lim = int(S.PART_REINJECTION_MAX * 3886)
+    code, _, passe = _passage(3886, lim)
     exige("C1 · exactement au seuil : passe", passe, code)
-    code, _, passe = _passage(3886, S.REINJECTION_MAX + 1)
-    exige("C2 · un de plus : refus", code == 3 and not passe, code)
+    code, _, passe = _passage(3886 - 1, lim + 1)
+    exige("C2 · au-delà : refus", code == 3 and not passe, code)
+    code, _, passe = _passage(20, S.REINJECTION_MAX)
+    exige("C3 · très petit univers : le plancher absolu tient", passe, code)
 
     print()
     if échecs:
