@@ -82,6 +82,8 @@ DEBIT = 0.35            # même politesse que la collecte de fondamentaux
 TIMEOUT = 30
 RETRIES = 3
 PAGES_MAX = 8           # 4 000 titres par place : au-delà, c'est de la poussière
+UNIVERS_MIN_TITRES = 10000   # 16/12/2026 : ~60 000 cotations un jour normal
+UNIVERS_BAISSE_MAX = 0.85    # au-dessous de 85 % du passage précédent : refus
 _last = [0.0]
 
 
@@ -137,7 +139,31 @@ def _tableau(charge):
         return None
     val = _resoudre(tab, 0)
 
+    # ── DEUX FORMES DE TABLEAU ──
+    # Jusqu'au 08/12/2026, la page rendait une liste d'objets {s, n, marketCap…}.
+    # Depuis, elle rend `stockData = {columns: [...], rows: [[...], ...]}` : des
+    # lignes SANS noms de champs, et l'ORDRE DES COLONNES CHANGE d'une requête à
+    # l'autre (mesuré le 16/12 : [s, n, marketCap, price…] puis [s, n, price,
+    # priceCurrency…]). On relit donc chaque ligne par le nom de sa colonne,
+    # jamais par sa position. L'ancienne forme reste lue : la source peut revenir.
+    # Sans ce raccord, la collecte rendait ZÉRO titre en silence, et l'univers vide
+    # a fait refuser marché, screener et secteurs pendant huit jours.
+    # ⚠ Une ligne peut être PLUS COURTE que la liste des colonnes : la source
+    # retire les valeurs vides de queue (NASDAQ page 1 : 13 lignes de 5 champs
+    # pour 6 colonnes ; page 3 : des lignes de 9 et 11 pour 12). Le champ absent
+    # vaut null — jeter la ligne amputait la place et arrêtait sa pagination.
+    def colonnes(o):
+        if (isinstance(o, dict) and isinstance(o.get("columns"), list)
+                and isinstance(o.get("rows"), list) and "s" in o["columns"]):
+            noms = o["columns"]
+            return [{k: (L[i] if i < len(L) else None) for i, k in enumerate(noms)}
+                    for L in o["rows"] if isinstance(L, list) and L]
+        return None
+
     def chercher(o, prof=0):
+        lignes = colonnes(o)
+        if lignes is not None:
+            return lignes
         if isinstance(o, list) and o and isinstance(o[0], dict) and "s" in o[0]:
             return o
         if isinstance(o, dict):
@@ -465,17 +491,24 @@ def _cles_de_recherche(symbole, nom):
 
 def collecter_place(liste, code, devise, suffixe, libelle):
     """Toutes les pages d'une place, jusqu'à ce qu'elle se tarisse."""
-    titres, page = [], 1
+    titres, page, vus = [], 1, set()
     while page <= PAGES_MAX:
         url = BASE + "/list/" + liste + "/__data.json" + ("" if page == 1 else "?page=%d" % page)
         charge = _get(url)
         lignes = _tableau(charge) if charge else None
         if not lignes:
             break
+        # ⚠ Une place NON PAGINÉE (SIX Suisse : 561 lignes, `pagination: false`)
+        # rend la même liste entière à chaque `?page=N` : sans ce contrôle, la
+        # Suisse comptait huit fois ses titres (4 472 pour 561). Une page qui
+        # n'apporte aucun symbole nouveau clôt la place.
+        nouveaux = 0
         for L in lignes:
             s = (L.get("s") or "").strip()
-            if not s:
+            if not s or s in vus:
                 continue
+            vus.add(s)
+            nouveaux += 1
             # Une page de place peut contenir des fonds : on ne garde que les actions.
             st = (L.get("subtype") or "stock").lower()
             if st not in ("stock", "", "adr", "reit"):
@@ -494,7 +527,7 @@ def collecter_place(liste, code, devise, suffixe, libelle):
                 "variation": L.get("change"),
                 "ca": L.get("revenue"),
             })
-        if len(lignes) < 500:
+        if len(lignes) < 500 or nouveaux == 0:
             break                                     # dernière page
         page += 1
     return titres
@@ -515,6 +548,35 @@ def main():
         tout.extend(t)
         if i % 15 == 0:
             print("[info] %d/%d places — %d titres" % (i, len(PLACES), len(tout)))
+
+    # ── RIEN N'EST ÉCRIT QUAND LA SOURCE NE RÉPOND PLUS COMME AVANT ──
+    # Le 08/12/2026, un changement de format a fait lire zéro titre : le fichier
+    # VIDE a été écrit avant que le script ne tombe, et tous les collecteurs qui
+    # en dépendent l'ont pris pour l'univers du jour. Un univers réel compte
+    # quarante mille cotations ; au-dessous de la moitié des places, ou de dix
+    # mille titres, c'est la source ou notre lecture qui a changé, pas le monde.
+    # On garde alors les fichiers de la veille, et l'échec se voit dans le bilan.
+    if len(tout) < UNIVERS_MIN_TITRES or len(echecs) > len(PLACES) // 2:
+        print("[fatal] %d titres lus, %d places muettes sur %d : la source a "
+              "changé de forme ou ne répond plus. Rien n'est écrit, les fichiers "
+              "précédents restent en place." % (len(tout), len(echecs), len(PLACES)),
+              file=sys.stderr)
+        return 3
+    # Le même contrôle que la collecte de marché, contre le passage précédent :
+    # une lecture À MOITIÉ cassée (une page sur deux perdue) passait le plancher
+    # ci-dessus. Un univers ne perd pas 15 % de ses cotations en un jour.
+    avant = 0
+    try:
+        with (OUT_DIR / "univers_actions.json").open(encoding="utf-8") as fh:
+            avant = int((json.load(fh).get("exhaustivite") or {}).get("titres") or 0)
+    except Exception:
+        avant = 0
+    if avant and len(tout) < avant * UNIVERS_BAISSE_MAX:
+        print("[fatal] %d titres lus contre %d au passage précédent (−%.0f %%) : "
+              "lecture amputée. Rien n'est écrit." % (len(tout), avant,
+                                                    100.0 * (1 - len(tout) / avant)),
+              file=sys.stderr)
+        return 3
 
     # ── Capitalisation en dollars, seule grandeur comparable entre places ──
     taux = charger_taux()
