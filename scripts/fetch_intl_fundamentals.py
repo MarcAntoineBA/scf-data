@@ -1253,16 +1253,27 @@ CHAMPS = {
     "revenue":           ("resultat", ["revenue", "operatingRevenue",
                                        "revenueIns", "revenueRE", "revenueFin"]),
     "cogs":              ("resultat", ["cor"]),
-    "gross_profit":      ("resultat", ["gp"]),
+    # ── LE SECOND MODÈLE DE NOMS DE LA SOURCE (16/12/2026) ──
+    # Anthropic (seule sur 21 425 sociétés, mesuré le 16/12) est servie avec
+    # d'autres noms : `netIncome`, `epsDiluted`, `operatingIncome`,
+    # `balance_sheet_…`, `cash_flow_statement_…`. Sans eux : résultat net et BPA
+    # vides sur ses trois exercices, résultat d'exploitation RECALCULÉ à
+    # −6,56 Md$ au lieu des −8,06 Md$ publiés (1,5 Md$ d'« autres charges »
+    # oubliés), capitaux propres à −20,7 Md$ au lieu de −50,5 Md$ (minoritaires
+    # comptés dedans). Les noms nouveaux sont mis EN FIN de liste : une société
+    # servie dans le modèle habituel trouve toujours le sien d'abord.
+    "gross_profit":      ("resultat", ["gp", "grossProfit"]),
     "rd":                ("resultat", ["rnd"]),
     "sga":               ("resultat", ["sgna", "sgaIns", "sgnaRE"]),
     "opex":              ("resultat", ["opex", "totalOpexIns",
                                        "totalOperatingExpensesRE",
-                                       "totalOperatingExpensesFin"]),
+                                       "totalOperatingExpensesFin",
+                                       "totalOperatingExpenses"]),
     "operating_income":  ("resultat", ["opinc", "opincIns",
-                                       "operatingIncomeRE"]),
+                                       "operatingIncomeRE", "operatingIncome"]),
     "pretax":            ("resultat", ["pretax", "ebtExcl"]),
-    "tax":               ("resultat", ["taxexp"]),
+    "tax":               ("resultat", ["taxexp",
+                                       "income_statement_provision_for_income_taxes"]),
     # `netinccmn` est le résultat PART DU COMMUN, `netinc` le total. Les
     # empiler donnait un champ juste par accident de l'ordre — il faut que ce
     # soit juste par intention, et que le total reste lisible sous son nom.
@@ -1272,11 +1283,11 @@ CHAMPS = {
     # du même monde. Le collecteur SEC, lui, tombait sur le total quand une
     # société ne déposait pas la part du groupe — ROE de Freeport publié à
     # 25,67 % là où le vrai est 10,99 %.
-    "net_income":        ("resultat", ["netinccmn"]),
-    "net_income_total":  ("resultat", ["netinc"]),
+    "net_income":        ("resultat", ["netinccmn", "netincCompany"]),
+    "net_income_total":  ("resultat", ["netinc", "netIncome"]),
     "interest_expense":  ("resultat", ["interestExpense",
                                        "interestExpenseRE", "intExpFin"]),
-    "eps_diluted":       ("resultat", ["epsdil"]),
+    "eps_diluted":       ("resultat", ["epsdil", "epsDiluted"]),
     "eps_basic":         ("resultat", ["epsBasic"]),
     "shares_diluted":    ("resultat", ["sharesDiluted"]),
     "shares_basic":      ("resultat", ["sharesBasic"]),
@@ -1289,17 +1300,22 @@ CHAMPS = {
     # Volontairement SANS repli : c'est justement l'absence de repli qui en fait
     # un témoin. S'il a une valeur, `equity` a été pris sur la part du groupe et
     # les minoritaires peuvent être retranchés ; sinon, ils y sont déjà.
-    "equity_part_groupe": ("bilan", ["totalCommonEquity"]),
+    "equity_part_groupe": ("bilan", ["totalCommonEquity",
+                                     "balance_sheet_total_common_shareholders_equity"]),
     "liabilities":       ("bilan", ["liabilities", "totalLiabilitiesIns",
                                     "totalLiabilitiesRE"]),
-    "liabilities_current": ("bilan", ["currentLiabilities"]),
-    "equity":              ("bilan", ["totalCommonEquity", "equity"]),
+    "liabilities_current": ("bilan", ["currentLiabilities", "liabilitiesc"]),
+    # ⚠ L'alias du second modèle AVANT `equity` : `equity` y compte les
+    # minoritaires (Anthropic : −20,7 Md$ contre −50,5 Md$ part du groupe).
+    "equity":              ("bilan", ["totalCommonEquity",
+                                      "balance_sheet_total_common_shareholders_equity",
+                                      "equity"]),
     # Les participations ne donnant pas le contrôle. `totalCommonEquity` désigne
     # la part du GROUPE ; sans cette ligne, le bilan ne s'équilibre pas — mesuré
     # le 28/08/2026 : 33,3 % des 61 682 bilans internationaux violaient
     # « actif = passif + capitaux propres », et c'était l'absence de ce poste,
     # pas une donnée fausse. LVMH en porte 1,6 Md€.
-    "interets_minoritaires_bilan": ("bilan", ["minorityInterestBS"]),
+    "interets_minoritaires_bilan": ("bilan", ["minorityInterestBS", "minorityinterestbs"]),
     "cash":                ("bilan", ["cashneq"]),
     "short_term_inv":      ("bilan", ["investmentsc"]),
     # ── LA DETTE : LE TOTAL DE LA SOURCE, ET CINQ FAMILLES DE DÉTAIL ──
@@ -1322,7 +1338,7 @@ CHAMPS = {
     # referme au million près par sa division de financement.
     "lt_debt":             ("bilan", ["debtnc", "longTermDebtUti",
                                       "longTermDebtBank", "longTermDebtRE",
-                                      "finDivDebtLT"]),
+                                      "finDivDebtLT", "balance_sheet_long_term_debt"]),
     "current_debt":        ("bilan", ["debtc", "shortTermDebtUti",
                                       "shortTermDebtBank", "finDivDebtCurrent"]),
     "current_port_debt":   ("bilan", ["currentPortDebt",
@@ -1333,10 +1349,11 @@ CHAMPS = {
     # l'étranger. Sixième famille, trouvée en cherchant pourquoi Equity
     # Bancshares gardait un écart CONSTANT de 22 à 24 M$ sur cinq exercices.
     "dette_bancaire_autre": ("bilan", ["trustPref", "fhlbDebt"]),
-    "lease_lt":            ("bilan", ["capitalLeases"]),
-    "lease_ct":            ("bilan", ["currentCapLeases"]),
-    "goodwill":            ("bilan", ["goodwill"]),
-    "retained_earnings":   ("bilan", ["retearn"]),
+    "lease_lt":            ("bilan", ["capitalLeases", "longTermLeases"]),
+    "lease_ct":            ("bilan", ["currentCapLeases",
+                                      "balance_sheet_current_portion_of_leases"]),
+    "goodwill":            ("bilan", ["goodwill", "balance_sheet_goodwill"]),
+    "retained_earnings":   ("bilan", ["retearn", "balance_sheet_retained_earnings"]),
     "inventory":           ("bilan", ["inventory"]),
     # flux de trésorerie
     "ocf":            ("flux", ["ncfo"]),
@@ -1344,14 +1361,15 @@ CHAMPS = {
     "sbc":            ("flux", ["sbcomp"]),
     "dividends_paid": ("flux", ["commonDividendCF"]),
     "buybacks":          ("flux", ["commonRepurchased",
-                                   "commonRepurchasedIns"]),
+                                   "commonRepurchasedIns", "commonrepurchased"]),
     # ── CE QUE LA SOCIÉTÉ REPREND AU MARCHÉ ──
     # Sans ce champ, le retour à l'actionnaire n'additionne que ce qu'on rend.
     # Xcel Energy affichait 1,282 Md$ de retour pour 3,349 Md$ d'émissions la
     # même année : son retour réel est NÉGATIF. Il est dans le même bloc de flux,
     # à la même requête, et il n'était pas demandé.
-    "emissions_actions": ("flux", ["commonIssued", "commonIssuedIns"]),
-    "dna":            ("flux", ["totalDepAmorCF"]),
+    "emissions_actions": ("flux", ["commonIssued", "commonIssuedIns", "commonissued"]),
+    "dna":            ("flux", ["totalDepAmorCF",
+                                "cash_flow_statement_depreciation_and_amortization"]),
 }
 
 
