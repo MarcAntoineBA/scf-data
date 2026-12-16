@@ -47,7 +47,9 @@ def exige(quoi, condition, detail=""):
 def _passage(n_univers, n_anciens):
     """Lance `main()` sur un univers de `n_univers` sociétés et un index précédent
     qui en connaît `n_anciens` de plus. Rend (code, fichiers écrits, passé ?)."""
-    origine = (S.univers_marche, S._index_precedent, S.charger_cik, sys.argv)
+    origine = (S.univers_marche, S._index_precedent, S.charger_cik, sys.argv,
+               S.charger_marche_us)
+    S.charger_marche_us = lambda: {}          # sans réseau
     sortie = tempfile.mkdtemp(prefix="sec_ampute_")
     S.univers_marche = lambda tranche=None: {
         "U%04d" % k: {"nom": "Société %d" % k, "mcap": 1e9, "cours_cotation": 10.0}
@@ -65,7 +67,8 @@ def _passage(n_univers, n_anciens):
     except _PlusLoin:
         code, passe = None, True
     finally:
-        S.univers_marche, S._index_precedent, S.charger_cik, sys.argv = origine
+        (S.univers_marche, S._index_precedent, S.charger_cik, sys.argv,
+         S.charger_marche_us) = origine
     ecrits = [f for f in os.listdir(sortie) if f.endswith((".json", ".js"))]
     return code, ecrits, passe
 

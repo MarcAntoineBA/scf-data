@@ -68,12 +68,19 @@ def main():
     print("L'INTÉGRITÉ DU BLOC — rien n'a été emporté par la découpe")
     verifie("l'appel à _dernier_cours est présent",
             code.count("_dernier_cours(cours.get(sym))"), 1)
+    # 16/12/2026 : le repli dit d'où vient le cours — « univers » par défaut,
+    # « screener » quand la société a été réinjectée et complétée le jour même,
+    # avec la date de ce complément plutôt que celle de l'univers.
     verifie("le repli sur la cotation de l'univers est présent",
-            code.count('bati["resume"]["cours_source"] = "univers"'), 1)
+            code.count('bati["resume"]["cours_source"] = meta.get("cours_origine") or "univers"'), 1)
+    verifie("le repli date son cours (complément du jour, sinon jour de l'univers)",
+            code.count('bati["resume"]["cours_natif_le"] = meta.get("cours_le") or jour_univers'), 1)
     verifie("la source « tracker » est toujours posée",
             '"tracker" if bati["resume"]["cours_natif"] is not None else None' in code,
             True)
-    verifie("cours_source reste écrit (4 sites)", code.count("cours_source"), 4)
+    # Cinq sites depuis le 10/10/2026 : le cinquième est la classe d'actions
+    # sœur convertie (Berkshire B, « converti de BRK.A (rapport …) »).
+    verifie("cours_source reste écrit (5 sites)", code.count("cours_source"), 5)
 
     print()
     print("CE QUI DOIT RESTER ÉCARTÉ — on n'a pas ouvert trop grand")

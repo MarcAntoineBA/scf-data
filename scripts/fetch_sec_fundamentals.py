@@ -1239,6 +1239,130 @@ def charger_dates_introduction():
     return out
 
 
+# ── LE MARCHÉ DES SOCIÉTÉS QUE LE RELEVÉ NE PORTE PAS (16/12/2026) ────────
+# Une société absente des fichiers `marche` — sous le seuil de 200 M$, cotation
+# secondaire (Berkshire A), place inconnue de l'univers (TXSE), ou simplement
+# perdue à la jointure — était « réinjectée » SANS AUCUNE donnée de marché, puis
+# reconstruite : elle perdait ses capitalisations, son cours et son coût du
+# capital à chaque passage. C'est le mécanisme même de la panne du 08/12, à
+# petite échelle et tous les jours. Mesuré le 16/12 après réparation : Ampco-
+# Pittsburgh, Lennar, Organon, Berkshire sous ses quatre écritures… vides,
+# alors que la source les cote.
+#
+# Le screener rend en UNE requête les 5 560 titres américains avec ce qu'il
+# faut : capitalisation en dollars, cours, bêta et les quatre variations qui
+# servent d'ancres — la même source et les mêmes champs que le relevé de
+# marché. On COMPLÈTE avec, on ne remplace jamais une donnée du relevé.
+URL_MARCHE_US = ("https://stockanalysis.com/_api/endpoints/screener/data-points"
+                 "?type=s&c=US&ids=marketCap+price+beta+ch1y+ch3y+ch5y+ch10y+exchange")
+
+
+def _num_pos(v):
+    return v if (isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0) else None
+
+
+def lire_marche_us(d):
+    """{SYMBOLE: {mcap, cours, beta, ch, place}} depuis la réponse du screener."""
+    x = d.get("data", d) if isinstance(d, dict) else None
+    if isinstance(x, dict) and "data" in x:
+        x = x["data"]
+    if not isinstance(x, dict):
+        return {}
+    out = {}
+    for sym, v in x.items():
+        if not isinstance(v, dict) or "/" in sym:
+            continue
+        b = v.get("beta")
+        out[sym.upper()] = {
+            "mcap": _num_pos(v.get("marketCap")),
+            "cours": _num_pos(v.get("price")),
+            "beta": b if (isinstance(b, (int, float)) and not isinstance(b, bool)) else None,
+            "ch": [v.get(n) for n in ("ch1y", "ch3y", "ch5y", "ch10y")],
+            "place": v.get("exchange"),
+        }
+    return out
+
+
+def charger_marche_us():
+    try:
+        req = urllib.request.Request(URL_MARCHE_US, headers={
+            "User-Agent": _UA_NAVIGATEUR, "Accept-Encoding": "gzip",
+            "Accept": "application/json,text/plain,*/*",
+            "Referer": "https://stockanalysis.com/"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            raw = r.read()
+            if r.headers.get("Content-Encoding") == "gzip":
+                raw = gzip.decompress(raw)
+        out = lire_marche_us(json.loads(raw))
+    except Exception as e:
+        print("[warn] marché américain du screener illisible (%s) : les sociétés "
+              "absentes du relevé resteront sans données de marché" % str(e)[:80],
+              file=sys.stderr)
+        return {}
+    print("[info] marché américain du screener : %d cotations" % len(out))
+    return out
+
+
+def _dans_marche_us(sym, marche_us):
+    """La ligne du screener d'un symbole, sous son écriture SEC ou de marché.
+
+    La SEC écrit `BRK-B`, le marché `BRK.B` : on essaie les deux."""
+    u = (sym or "").upper()
+    return marche_us.get(u) or marche_us.get(u.replace("-", "."))
+
+
+def completer_par_marche_us(univers, marche_us, reinjectes, jour):
+    """Comble, pour chaque société, les données de marché qui lui MANQUENT.
+
+    · capitalisation : celle du jour pour une société réinjectée (la sienne
+      venait de l'index précédent, donc d'un autre jour), sinon seulement si
+      elle manque ;
+    · cours, bêta, ancres de variation : seulement s'ils manquent, et les
+      ancres portent alors la date du jour, la leur.
+    Rend le nombre de sociétés complétées.
+    """
+    n = 0
+    for sym, meta in univers.items():
+        m = _dans_marche_us(sym, marche_us)
+        if not m:
+            continue
+        avant = (meta.get("mcap"), meta.get("cours_cotation"),
+                 meta.get("variations"), meta.get("beta"))
+        if m["mcap"] and (sym in reinjectes or not meta.get("mcap")):
+            meta["mcap"] = m["mcap"]
+        if m["cours"] and not meta.get("cours_cotation"):
+            meta["cours_cotation"] = m["cours"]
+            meta["cours_le"] = jour
+            meta["cours_origine"] = "screener"
+        if not meta.get("variations"):
+            var = cours_ancres(1.0, *m["ch"])
+            if var:
+                meta["variations"] = var
+                meta["jour_marche"] = jour
+        if meta.get("beta") is None and m["beta"] is not None:
+            meta["beta"] = m["beta"]
+        if (meta.get("mcap"), meta.get("cours_cotation"),
+                meta.get("variations"), meta.get("beta")) != avant:
+            n += 1
+    return n
+
+
+def reinjectable(sym, univers, marche_us):
+    """Une société de l'index précédent doit-elle être réinjectée ?
+
+    Jamais une cotation étrangère (`MC.PA`, `epa/MC`), ce que le point disait
+    seul jusqu'ici. Mais une catégorie d'actions américaine porte AUSSI un
+    point — `BRK.A`, `LEN.B` — et n'était donc jamais revérifiée : Lennar B
+    gardait en décembre le cours relevé le 27/08. Le screener américain tranche :
+    un symbole à point qu'il cote est américain.
+    """
+    if sym in univers or "/" in sym:
+        return False
+    if "." in sym and (sym or "").upper() not in marche_us:
+        return False
+    return True
+
+
 def charger_cours():
     """{symbole: [(horodatage_s, cours), …]} — l'historique déjà collecté.
 
@@ -2981,7 +3105,7 @@ def _controler_bouclage(lignes, exercices_par_fin):
 # symboles concernés — 1 166 Md$, dont Berkshire Hathaway pour 1 081 — et écarte
 # les 16 306 autres.
 PLACES_AMERICAINES = {"NYSE", "NASDAQ", "NYSEAMERICAN", "NYSE AMERICAN",
-                      "AMEX", "OTCMKTS", "BATS", "NYSEARCA", "CBOE"}
+                      "AMEX", "OTCMKTS", "BATS", "NYSEARCA", "CBOE", "TXSE"}
 
 
 def univers_marche(tranche=None):
@@ -4011,10 +4135,12 @@ def main():
         # On réinjecte donc tout symbole déjà présent dans l'index précédent. Le
         # coût est nul — deux sociétés aujourd'hui — et le principe tient pour
         # toujours : ce que nous publions, nous continuons de le vérifier.
+        marche_us = charger_marche_us()
         anciens = _index_precedent()
         rendus = 0
+        reinjectes = set()
         for sym, meta in anciens.items():
-            if sym in univers or "." in sym or "/" in sym:
+            if not reinjectable(sym, univers, marche_us):
                 continue
             if opts["tranche"]:
                 i, n = opts["tranche"]
@@ -4023,6 +4149,7 @@ def main():
             univers[sym] = {"nom": meta.get("nom"), "mcap": meta.get("mcap"),
                             "secteur_suivi": meta.get("secteur"),
                             "cours_cotation": None}
+            reinjectes.add(sym)
             rendus += 1
         if rendus:
             print("[info] %d société(s) déjà publiée(s) réinjectée(s) — "
@@ -4043,6 +4170,14 @@ def main():
                   "marché (%d présentes) : univers amputé, aucun paquet écrit."
                   % (rendus, len(univers) - rendus), file=sys.stderr)
             return 3
+        n_compl = completer_par_marche_us(
+            univers, marche_us, reinjectes,
+            datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+        if n_compl:
+            print("[info] %d société(s) complétée(s) par le marché américain du "
+                  "screener (dont %d réinjectée(s))"
+                  % (n_compl, sum(1 for x in reinjectes
+                                  if _dans_marche_us(x, marche_us))))
 
         quoi = "collecte de marché, cotations américaines principales"
         if opts["tranche"]:
@@ -4301,8 +4436,8 @@ def main():
             "tracker" if bati["resume"]["cours_natif"] is not None else None
         if bati["resume"]["cours_natif"] is None and meta.get("cours_cotation"):
             bati["resume"]["cours_natif"] = meta["cours_cotation"]
-            bati["resume"]["cours_natif_le"] = jour_univers
-            bati["resume"]["cours_source"] = "univers"
+            bati["resume"]["cours_natif_le"] = meta.get("cours_le") or jour_univers
+            bati["resume"]["cours_source"] = meta.get("cours_origine") or "univers"
         # ⚠ La devise est posée par `construire`, qui SAIT laquelle il a lue. Elle
         # était écrite « USD » en dur ici, ce qui écrasait la vérité et rendait
         # invisible le cas des déposants étrangers publiant en roubles, en dongs

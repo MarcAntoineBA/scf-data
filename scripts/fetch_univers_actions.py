@@ -84,6 +84,10 @@ RETRIES = 3
 PAGES_MAX = 8           # 4 000 titres par place : au-delà, c'est de la poussière
 UNIVERS_MIN_TITRES = 10000   # 16/12/2026 : ~60 000 cotations un jour normal
 UNIVERS_BAISSE_MAX = 0.85    # au-dessous de 85 % du passage précédent : refus
+UNIVERS_PLACE_MIN = 200      # une place plus petite la veille n'est pas jugée seule
+UNIVERS_PLACE_BAISSE_MAX = 0.80   # une place qui perd plus de 20 % en un jour : refus
+TAILLE_PAGE = 500       # taille normale d'une page de liste, quand la page ne la dit pas
+LECTURE_PLACES = {}     # place → ce que sa lecture a donné au dernier passage
 _last = [0.0]
 
 
@@ -179,6 +183,37 @@ def _tableau(charge):
         return None
 
     return chercher(val)
+
+
+def _infos_liste(charge):
+    """Ce que la page dit de son propre découpage : (taille normale, total annoncé).
+
+    `defaultCount` est la taille normale d'une page (500), `resultsCount` le
+    nombre de titres que la place annonce (`getListStats.total` à défaut).
+    Chaque valeur vaut None quand la page ne la donne pas : on retombe alors sur
+    l'ancienne règle (une page de moins de 500 lignes est la dernière).
+    """
+    tab = None
+    for n in (charge or {}).get("nodes", []):
+        if isinstance(n, dict) and n.get("type") == "data" and isinstance(n.get("data"), list):
+            tab = n["data"]
+    if tab is None:
+        return None, None
+    try:
+        val = _resoudre(tab, 0)
+    except Exception:
+        return None, None
+    if not isinstance(val, dict):
+        return None, None
+
+    def entier(x):
+        return x if (isinstance(x, int) and not isinstance(x, bool) and x > 0) else None
+
+    taille = entier(val.get("defaultCount"))
+    total = entier(val.get("resultsCount"))
+    if total is None and isinstance(val.get("getListStats"), dict):
+        total = entier(val["getListStats"].get("total"))
+    return taille, total
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -490,14 +525,54 @@ def _cles_de_recherche(symbole, nom):
 
 
 def collecter_place(liste, code, devise, suffixe, libelle):
-    """Toutes les pages d'une place, jusqu'à ce qu'elle se tarisse."""
+    """Toutes les pages d'une place, jusqu'au total qu'elle annonce.
+
+    ── UNE PAGE COURTE N'EST PAS LA DERNIÈRE PAGE (16/12/2026) ──
+    La source sert PAR MOMENTS une page 1 de cent lignes au lieu de cinq cents
+    (`stockQuery.count = 100`, alors que la page dit elle-même `defaultCount =
+    500` et `resultsCount = 1894`) ; la même adresse redemandée quelques
+    secondes plus tard rend les cinq cents. L'ancienne règle — « moins de cinq
+    cents lignes, c'est la fin » — arrêtait alors la place à cent titres, sans
+    un mot. Le 16/12, la Bourse de New York est passée de 1 894 sociétés à 100 :
+    Snowflake, 3M, CVS, AIG, Agilent ont été rangés à Francfort, sont sortis du
+    relevé de marché, et la collecte SEC a reconstruit leurs fiches sans
+    capitalisation ni cours. Le NASDAQ avait subi la même chose le 27/10 et le
+    14/11, sans que rien ne le signale.
+
+    Désormais la page dit combien elle devrait contenir. Plus courte que
+    prévu, elle est redemandée sous deux autres adresses ; restée courte, la
+    lecture CONTINUE jusqu'au total annoncé (la page 2 commence à la 501ᵉ ligne
+    quoi qu'il arrive) et la place est notée incomplète dans `LECTURE_PLACES`.
+    """
     titres, page, vus = [], 1, set()
+    annonce, taille, courtes = None, TAILLE_PAGE, 0
+    base = BASE + "/list/" + liste + "/__data.json"
     while page <= PAGES_MAX:
-        url = BASE + "/list/" + liste + "/__data.json" + ("" if page == 1 else "?page=%d" % page)
-        charge = _get(url)
+        premiere = base + ("" if page == 1 else "?page=%d" % page)
+        charge = _get(premiere)
         lignes = _tableau(charge) if charge else None
         if not lignes:
             break
+        t_page, total = _infos_liste(charge)
+        if t_page:
+            taille = t_page
+        if total:
+            annonce = total
+        attendu = min(taille, annonce - (page - 1) * taille) if annonce else None
+        if attendu and len(lignes) < attendu:
+            variantes = ([base + "?page=1"] if page == 1 else []) + [
+                base + "?page=%d&count=%d" % (page, taille), premiere]
+            for url in variantes:
+                c2 = _get(url)
+                l2 = _tableau(c2) if c2 else None
+                if l2 and len(l2) > len(lignes):
+                    lignes = l2
+                if len(lignes) >= attendu:
+                    break
+            if len(lignes) < attendu:
+                courtes += 1
+                print("[warn] %s page %d : %d lignes au lieu de %d, même redemandée"
+                      % (libelle, page, len(lignes), attendu), file=sys.stderr)
         # ⚠ Une place NON PAGINÉE (SIX Suisse : 561 lignes, `pagination: false`)
         # rend la même liste entière à chaque `?page=N` : sans ce contrôle, la
         # Suisse comptait huit fois ses titres (4 472 pour 561). Une page qui
@@ -527,10 +602,95 @@ def collecter_place(liste, code, devise, suffixe, libelle):
                 "variation": L.get("change"),
                 "ca": L.get("revenue"),
             })
-        if len(lignes) < 500 or nouveaux == 0:
-            break                                     # dernière page
+        if nouveaux == 0:
+            break                                     # place non paginée
+        if annonce:
+            if page * taille >= annonce:
+                break                                 # le total annoncé est couvert
+        elif len(lignes) < taille:
+            break                                     # sans total : l'ancienne règle
         page += 1
+    attendus = min(annonce, PAGES_MAX * taille) if annonce else None
+    LECTURE_PLACES[libelle] = {"annonce": annonce, "attendus": attendus,
+                               "lus": len(vus), "pages_courtes": courtes}
     return titres
+
+
+# ── LA BOURSE DU TEXAS N'A PAS DE PAGE DE LISTE (16/12/2026) ─────────────
+# La source range désormais dix sociétés américaines sur TXSE, la bourse du
+# Texas ouverte en 2026 : Energy Transfer (64 Md$), Cullen/Frost, Sunoco,
+# Dillard's… Elle ne publie AUCUNE page `/list/` pour cette place (`txse-stocks`,
+# `texas-stock-exchange` : réponse vide), si bien que ces sociétés sortaient de
+# l'univers. Sans univers, pas de cotation principale ; sans cotation
+# principale, ni relevé de marché, ni capitalisation, ni cours sur la fiche, et
+# la collecte SEC les reconstruisait à vide jour après jour.
+#
+# Le screener, lui, les connaît : `data-points?type=s&c=US` rend la place de
+# chaque titre américain. On prend ses lignes « TXSE » qu'aucune page de liste
+# n'a déjà fournies. Les champs sont ceux d'une page de liste (nom, cours,
+# capitalisation en dollars, variation du jour, chiffre d'affaires), et la
+# cotation passe ensuite par la même élection que les autres.
+PLACE_TEXAS = ("txse", "", "USD", "", "Bourse du Texas")
+
+
+# ── LE SCREENER COMPLÈTE AUSSI NEW YORK, LE NASDAQ ET NYSE AMERICAN ──
+# Mesuré le 16/12/2026 : pour ces trois places, le screener et les pages de
+# liste connaissent EXACTEMENT les mêmes sociétés (3 414, 1 894 et 239, toutes
+# communes) et la même capitalisation (une seule sur 5 546 diffère de plus de
+# 2 %). Une page de liste tronquée — cent lignes au lieu de cinq cents — ne
+# fait donc plus sortir de société américaine de l'univers : le screener rend
+# celles qui manquent, avec les mêmes champs. Une société qu'une page de liste
+# a fournie n'est jamais ajoutée une seconde fois ; la ligne complétée porte
+# `origine: screener`, pour qu'on sache d'où elle vient.
+BOURSES_SCREENER_US = {
+    "NASDAQ": "nasdaq-stocks",
+    "NYSE": "nyse-stocks",
+    "NYSEAMERICAN": "nyseamerican-stocks",
+    "TXSE": PLACE_TEXAS[0],
+}
+
+
+def lire_screener_us(d, deja):
+    """Les lignes américaines du screener absentes des pages de liste.
+
+    `deja` : les chemins américains déjà lus (sans barre oblique). Rend des
+    lignes au format d'une page de liste, rattachées à leur place.
+    """
+    x = d.get("data", d) if isinstance(d, dict) else None
+    if isinstance(x, dict) and "data" in x:
+        x = x["data"]
+    if not isinstance(x, dict):
+        return []
+    places = {p[0]: p for p in PLACES}
+    places[PLACE_TEXAS[0]] = PLACE_TEXAS
+    out = []
+    for s, v in sorted(x.items()):
+        if not isinstance(v, dict) or "/" in s or s in deja:
+            continue
+        pid = BOURSES_SCREENER_US.get((v.get("exchange") or "").upper())
+        if pid is None or pid not in places:
+            continue
+        liste, _code, devise, _suffixe, libelle = places[pid]
+        out.append({
+            "sa": s, "ticker": s, "yahoo": s,
+            "nom": v.get("name"),
+            "place": libelle, "place_id": liste, "devise": devise,
+            "capi": v.get("marketCap"), "cours": v.get("price"),
+            "variation": v.get("change"), "ca": v.get("revenue"),
+            "origine": "screener",
+        })
+    return out
+
+
+def collecter_screener_us(deja):
+    d = _get(BASE + "/_api/endpoints/screener/data-points?type=s&c=US"
+             "&ids=name+exchange+marketCap+price+change+revenue")
+    if not d:
+        print("[warn] screener américain muet : la Bourse du Texas manquera à "
+              "l'univers ce jour, et une page de liste tronquée à New York ou au "
+              "NASDAQ ne sera pas complétée", file=sys.stderr)
+        return []
+    return lire_screener_us(d, deja)
 
 
 def main():
@@ -548,6 +708,23 @@ def main():
         tout.extend(t)
         if i % 15 == 0:
             print("[info] %d/%d places — %d titres" % (i, len(PLACES), len(tout)))
+    complement = {}
+    if tout:
+        try:
+            compl = collecter_screener_us({t["sa"] for t in tout
+                                           if "/" not in (t.get("sa") or "")})
+        except Exception as e:
+            print("[warn] screener américain : %s" % e, file=sys.stderr)
+            compl = []
+        for t in compl:
+            complement[t["place"]] = complement.get(t["place"], 0) + 1
+            par_place[t["place"]] = par_place.get(t["place"], 0) + 1
+        par_place.setdefault(PLACE_TEXAS[4], 0)
+        tout.extend(compl)
+        print("[info] complément du screener américain : %s" % (
+            ", ".join("%s %d" % kv for kv in sorted(complement.items())) or "rien"))
+    incompletes = {p: v for p, v in LECTURE_PLACES.items()
+                   if v.get("pages_courtes") or (v.get("attendus") and v["lus"] < v["attendus"])}
 
     # ── RIEN N'EST ÉCRIT QUAND LA SOURCE NE RÉPOND PLUS COMME AVANT ──
     # Le 08/12/2026, un changement de format a fait lire zéro titre : le fichier
@@ -565,18 +742,43 @@ def main():
     # Le même contrôle que la collecte de marché, contre le passage précédent :
     # une lecture À MOITIÉ cassée (une page sur deux perdue) passait le plancher
     # ci-dessus. Un univers ne perd pas 15 % de ses cotations en un jour.
-    avant = 0
+    avant, avant_places = 0, {}
     try:
         with (OUT_DIR / "univers_actions.json").open(encoding="utf-8") as fh:
-            avant = int((json.load(fh).get("exhaustivite") or {}).get("titres") or 0)
+            prec = json.load(fh)
+        avant = int((prec.get("exhaustivite") or {}).get("titres") or 0)
+        avant_places = prec.get("par_place") or {}
     except Exception:
-        avant = 0
+        avant, avant_places = 0, {}
     if avant and len(tout) < avant * UNIVERS_BAISSE_MAX:
         print("[fatal] %d titres lus contre %d au passage précédent (−%.0f %%) : "
               "lecture amputée. Rien n'est écrit." % (len(tout), avant,
                                                     100.0 * (1 - len(tout) / avant)),
               file=sys.stderr)
         return 3
+    # ── ET PLACE PAR PLACE ──
+    # Le contrôle global ne voit pas une place amputée : le 16/12/2026, New York
+    # a perdu 1 794 sociétés sur 1 894, soit 2,5 % de l'univers — sous le seuil.
+    # Une grande place ne perd pas le cinquième de ses sociétés en un jour ; si
+    # c'est arrivé malgré les pages redemandées et le complément du screener,
+    # c'est notre lecture qui a manqué, et l'univers de la veille vaut mieux.
+    amputees = []
+    for lib, n_avant in sorted(avant_places.items()):
+        if not isinstance(n_avant, int) or n_avant < UNIVERS_PLACE_MIN:
+            continue
+        n = par_place.get(lib, 0)
+        if n < n_avant * UNIVERS_PLACE_BAISSE_MAX:
+            amputees.append("%s %d contre %d" % (lib, n, n_avant))
+    if amputees:
+        print("[fatal] place(s) amputée(s) face au passage précédent : %s. Rien "
+              "n'est écrit, les fichiers précédents restent en place."
+              % " ; ".join(amputees), file=sys.stderr)
+        return 3
+    for lib, v in sorted(incompletes.items()):
+        print("[warn] %s : %d titres lus pour %s attendus (%d page(s) restée(s) "
+              "courte(s))%s" % (lib, v["lus"], v.get("attendus"), v["pages_courtes"],
+                                " — complétée par le screener : %d" % complement[lib]
+                                if complement.get(lib) else ""), file=sys.stderr)
 
     # ── Capitalisation en dollars, seule grandeur comparable entre places ──
     taux = charger_taux()
@@ -598,6 +800,9 @@ def main():
     rang = {}
     for i, (liste, _c, _d, _s, _l) in enumerate(PLACES):
         rang.setdefault(liste, i)
+    # TXSE n'est pas dans la table : sans ce rang, elle perdrait tous les
+    # départages contre une cotation de reflet (Francfort) de la même société.
+    rang.setdefault(PLACE_TEXAS[0], rang.get("nyse-stocks", 999))
 
     groupes = {}
     for t in tout:
@@ -667,6 +872,11 @@ def main():
         "duree_s": round(time.time() - t0, 1),
         "methode": [
             "Une requête par page de liste, cinq cents titres par page, jusqu'à huit pages.",
+            "Une page plus courte que la taille qu'elle annonce est redemandée ; "
+            "restée courte, la lecture continue jusqu'au total annoncé par la place.",
+            "Les places américaines (NASDAQ, NYSE, NYSE American, Bourse du Texas) "
+            "sont complétées par le screener de la source pour toute société "
+            "qu'une page de liste n'a pas rendue.",
             "Le cours et la capitalisation sont dans la devise de la PLACE, non convertis.",
             "Une société cotée sur plusieurs places n'a qu'une cotation principale : "
             "celle qui n'est pas sur une place de reflet et qui porte la plus grosse "
@@ -686,6 +896,8 @@ def main():
             "symboles_verifies": len(verifies),
             "exactitude_de_la_regle_pct": exactitude,
             "controle": {"justes": justes, "faux": faux},
+            "complement_screener_us": dict(sorted(complement.items())),
+            "places_incompletes": incompletes,
         },
         "par_place": dict(sorted(par_place.items(), key=lambda kv: -kv[1])),
         "titres": tout,
