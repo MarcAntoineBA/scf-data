@@ -1,14 +1,14 @@
 {
  "bucket": "6h",
  "run": {
-  "ts": "2026-12-17T19:47:41Z",
+  "ts": "2026-12-18T00:10:51Z",
   "total": 34,
   "ok": 32,
-  "secs": 4526.0,
-  "changed": 86,
-  "versionnes": 78,
-  "pieces_jointes": 8,
-  "absents": 42,
+  "secs": 4527.7,
+  "changed": 88,
+  "versionnes": 79,
+  "pieces_jointes": 9,
+  "absents": 41,
   "muets": [],
   "failed": [
    {
@@ -16,10 +16,10 @@
     "why": "[reserves] sources critiques manquantes - rien n'est ecrit"
    },
    {
-    "job": "hydrocarbures",
-    "why": "dépassement du plafond (75 min)"
+    "job": "tradfihist",
+    "why": "[ALERTE] RIEN COLLECTE : ok=0 kept=1 fail=16 (tentes=17) ; tradfi_hist_cache.json NON reecrit, updated reste '2026-12-14 16:58' ; causes : macrotrends : 3 x HTTP 403 d'affilee (defi anti-robot Cloudfl"
    }
   ]
  },
- "updated": "2026-12-17T19:47:41Z"
+ "updated": "2026-12-18T00:10:51Z"
 }
