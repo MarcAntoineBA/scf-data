@@ -1,18 +1,22 @@
 {
  "bucket": "daily",
  "run": {
-  "ts": "2026-12-18T12:18:25Z",
+  "ts": "2026-12-19T11:59:26Z",
   "total": 42,
-  "ok": 37,
-  "secs": 4965.7,
-  "changed": 2864,
-  "versionnes": 2853,
-  "pieces_jointes": 11,
+  "ok": 36,
+  "secs": 5828.2,
+  "changed": 3374,
+  "versionnes": 3365,
+  "pieces_jointes": 9,
   "absents": 42,
   "muets": [
-   "gtrends.serpapi (85.8 h)"
+   "gtrends.serpapi (109.5 h)"
   ],
   "failed": [
+   {
+    "job": "atlasdetail",
+    "why": "dépassement du plafond (70 min)"
+   },
    {
     "job": "desk.complet",
     "why": "script absent"
@@ -35,5 +39,5 @@
    }
   ]
  },
- "updated": "2026-12-18T12:18:25Z"
+ "updated": "2026-12-19T11:59:26Z"
 }
