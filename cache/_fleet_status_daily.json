@@ -1,21 +1,21 @@
 {
  "bucket": "daily",
  "run": {
-  "ts": "2026-12-19T11:59:26Z",
+  "ts": "2026-12-20T11:07:00Z",
   "total": 42,
   "ok": 36,
-  "secs": 5828.2,
-  "changed": 3374,
-  "versionnes": 3365,
-  "pieces_jointes": 9,
+  "secs": 2355.8,
+  "changed": 2864,
+  "versionnes": 2853,
+  "pieces_jointes": 11,
   "absents": 42,
   "muets": [
-   "gtrends.serpapi (109.5 h)"
+   "gtrends.serpapi (132.6 h)"
   ],
   "failed": [
    {
-    "job": "atlasdetail",
-    "why": "dépassement du plafond (70 min)"
+    "job": "atlaseco",
+    "why": "[GUARD] audit interne en échec — cache précédent conservé"
    },
    {
     "job": "desk.complet",
@@ -39,5 +39,5 @@
    }
   ]
  },
- "updated": "2026-12-19T11:59:26Z"
+ "updated": "2026-12-20T11:07:00Z"
 }
