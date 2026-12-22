@@ -1,27 +1,23 @@
 {
  "bucket": "6h",
  "run": {
-  "ts": "2026-12-22T08:56:18Z",
+  "ts": "2026-12-22T18:15:57Z",
   "total": 34,
-  "ok": 30,
-  "secs": 4587.1,
-  "changed": 83,
-  "versionnes": 78,
-  "pieces_jointes": 5,
-  "absents": 42,
+  "ok": 31,
+  "secs": 4428.3,
+  "changed": 87,
+  "versionnes": 79,
+  "pieces_jointes": 8,
+  "absents": 41,
   "muets": [],
   "failed": [
    {
     "job": "atlasmaritime",
-    "why": "RuntimeError: échec requête après 4 essais : ArcGIS error: {'code': 429, 'message': 'Unable to perform query. Too many requests.', 'details': ['API calls quota exceeded (9502 request units)! maximum a"
+    "why": "RuntimeError: échec requête après 4 essais : ArcGIS error: {'code': 400, 'message': '', 'details': ['Unable to perform query. Please check your parameters.']}"
    },
    {
     "job": "reservesorust",
     "why": "[reserves] sources critiques manquantes - rien n'est ecrit"
-   },
-   {
-    "job": "hydrocarbures",
-    "why": "dépassement du plafond (75 min)"
    },
    {
     "job": "tradfihist",
@@ -29,5 +25,5 @@
    }
   ]
  },
- "updated": "2026-12-22T08:56:18Z"
+ "updated": "2026-12-22T18:15:57Z"
 }
