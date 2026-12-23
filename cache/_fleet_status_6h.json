@@ -1,20 +1,16 @@
 {
  "bucket": "6h",
  "run": {
-  "ts": "2026-12-23T08:40:05Z",
+  "ts": "2026-12-23T19:19:05Z",
   "total": 34,
   "ok": 31,
-  "secs": 4569.7,
+  "secs": 4585.0,
   "changed": 85,
-  "versionnes": 79,
-  "pieces_jointes": 6,
+  "versionnes": 78,
+  "pieces_jointes": 7,
   "absents": 42,
   "muets": [],
   "failed": [
-   {
-    "job": "atlasmaritime",
-    "why": "RuntimeError: échec requête après 4 essais : ArcGIS error: {'code': 400, 'message': '', 'details': ['Unable to perform query. Please check your parameters.']}"
-   },
    {
     "job": "reservesorust",
     "why": "[reserves] sources critiques manquantes - rien n'est ecrit"
@@ -22,8 +18,12 @@
    {
     "job": "hydrocarbures",
     "why": "dépassement du plafond (75 min)"
+   },
+   {
+    "job": "tradfihist",
+    "why": "[ALERTE] RIEN COLLECTE : ok=0 kept=1 fail=16 (tentes=17) ; tradfi_hist_cache.json NON reecrit, updated reste '2026-12-21 08:54', donnees du 2026-12-17 ; causes : macrotrends : 3 x HTTP 403 d'affilee ("
    }
   ]
  },
- "updated": "2026-12-23T08:40:05Z"
+ "updated": "2026-12-23T19:19:05Z"
 }
