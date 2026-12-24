@@ -1,15 +1,17 @@
 {
  "bucket": "10min",
  "run": {
-  "ts": "2026-12-24T06:37:37Z",
+  "ts": "2026-12-24T06:47:42Z",
   "total": 6,
   "ok": 5,
-  "secs": 36.7,
+  "secs": 41.4,
   "changed": 13,
   "versionnes": 13,
   "pieces_jointes": 0,
   "absents": 48,
-  "muets": [],
+  "muets": [
+   "trackerstf (2.1 h)"
+  ],
   "failed": [
    {
     "job": "hlaccount",
@@ -17,5 +19,5 @@
    }
   ]
  },
- "updated": "2026-12-24T06:37:37Z"
+ "updated": "2026-12-24T06:47:42Z"
 }
