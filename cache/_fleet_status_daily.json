@@ -1,15 +1,17 @@
 {
  "bucket": "daily",
  "run": {
-  "ts": "2026-12-23T13:04:22Z",
+  "ts": "2026-12-24T13:25:13Z",
   "total": 42,
   "ok": 37,
-  "secs": 4446.2,
-  "changed": 2866,
-  "versionnes": 2855,
+  "secs": 5084.4,
+  "changed": 3376,
+  "versionnes": 3365,
   "pieces_jointes": 11,
   "absents": 42,
-  "muets": [],
+  "muets": [
+   "gtrends.serpapi (48.6 h)"
+  ],
   "failed": [
    {
     "job": "desk.complet",
@@ -33,5 +35,5 @@
    }
   ]
  },
- "updated": "2026-12-23T13:04:22Z"
+ "updated": "2026-12-24T13:25:13Z"
 }
