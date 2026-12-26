@@ -1292,7 +1292,8 @@ def main():
     prev_hist = {}
     for e in (prev.get("entries") or []):
         if e.get("history"):
-            prev_hist[e["id"]] = {"history": e["history"], "hist_updated": e.get("hist_updated")}
+            prev_hist[e["id"]] = {"history": e["history"], "hist_updated": e.get("hist_updated"),
+                                  "lab": e.get("prob_label")}
 
     # 1) Collecte + matching par thème, assignation au meilleur thème (dédup global)
     best = {}   # entry_id -> (score, theme, entry)
@@ -1410,6 +1411,12 @@ def main():
     out_ts = {}
     for e in entries:
         ph = prev_hist.get(e["id"])
+        # La mini-courbe est celle du FAVORI. S'il a changé depuis la dernière collecte,
+        # l'ancienne est celle d'une autre issue : la garder l'affichait sous le nom du
+        # nouveau (26/12/2026 : 15 marchés, dont la courbe de Lisnard sous « Marine Le
+        # Pen »). Mieux vaut pas de courbe qu'une courbe d'un autre.
+        if ph and ph["lab"] != e.get("prob_label"):
+            ph = None
         reuse = False
         if ph and not force_hist:
             hist = ph["history"]
