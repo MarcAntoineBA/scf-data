@@ -72,7 +72,15 @@ GIT_SIZE_LIMIT = 1_000_000
 # fragments de recherche.
 TOUJOURS_VERSIONNES = re.compile(
     r"^(?:sec_detail|intl_detail|actionnariat)_\d{3}\.(?:json|js)$"
-    r"|^univers_[0-9A-Z]{1,2}\.(?:json|js)$")
+    r"|^univers_[0-9A-Z]{1,2}\.(?:json|js)$"
+    # L'ONGLET SECTEURS (26/12/2026). Le cloud le calculait chaque jour et le JETAIT :
+    # absent du manifeste, il n'était publié que par le Mac. Mac en panne du 22 au
+    # 26/12 → « données datées de 141,9 h ». Il pèse 1,3 Mo ; en pièce jointe, sa date
+    # d'index serait effacée par les cadences rapides (elles republient leur propre
+    # copie de `_fichiers.json` et ne redatent que ce qui est dans `cache/`), et le
+    # site resterait sur la copie du Mac. Versionné, chaque passage le redate d'après
+    # son contenu. Environ 0,3 Mo compressé par jour.
+    r"|^secteurs_mondiaux\.js$")
 
 
 def _toujours_versionne(nom):
@@ -143,6 +151,38 @@ BUCKETS = [
     ("weekly", 0.0, 70),
 ]
 PARALLEL = 6
+
+# ── LE BUDGET D'UN PASSAGE ENTIER (26/12/2026) ───────────────────────────────
+# Les plafonds ci-dessus bornent UN collecteur. Or les niveaux s'enchaînent
+# (univers → marche → fiches → actionnariat) : trois collecteurs lents, chacun sous
+# son plafond, dépassent ensemble les 120 min du workflow. GitHub annule alors
+# l'exécution, et comme la publication vient APRÈS la collecte, tout est perdu.
+# Vécu le 21/12/2026 : passage quotidien annulé à 120 min, aucun fichier du jour.
+# On borne donc le total : passé ce budget on ne lance plus rien, les collecteurs en
+# cours sont écourtés, et ce qui a abouti EST publié. Les 20 min restantes couvrent
+# l'installation avant et l'envoi après. Les cadences en boucle (5min, 10min, 1h)
+# ont des plafonds courts : elles ne sont pas concernées.
+BUDGET_PASSAGE_S = {"6h": 100 * 60, "daily": 100 * 60, "weekly": 100 * 60}
+RESTE_MIN_S = 30          # en dessous, lancer un collecteur ne sert à rien
+
+# Les calculs qui relisent la collecte de marché durent quelques secondes et ne
+# demandent aucun réseau. Ils passent en TÊTE de leur niveau : derrière six
+# collecteurs d'une heure, ils attendraient leur tour et sauteraient les premiers
+# le jour où le budget manque.
+RAPIDES = ("secteursmondiaux", "secteursmonde", "medianesind", "screener")
+
+
+def temps_accorde(plafond, echeance, maintenant):
+    """Secondes accordées à un collecteur ; 0 s'il ne faut plus le lancer."""
+    if echeance is None:
+        return plafond
+    reste = echeance - maintenant
+    return min(plafond, reste) if reste >= RESTE_MIN_S else 0
+
+
+def rapides_d_abord(vague):
+    """Même niveau, calculs rapides en tête ; l'ordre des autres ne bouge pas."""
+    return sorted(vague, key=lambda j: j["id"] not in RAPIDES)
 
 # Un collecteur peut lire la SORTIE d'un autre. Lancés en parallèle dans la même
 # cadence, l'ordre n'est pas garanti : mesuré, l'historique tradfi mourait sur
@@ -498,7 +538,7 @@ def _executer(cmd, timeout):
                     why="" if ok else _sans_chemin_perso(str(why[0]))[:200])
     except subprocess.TimeoutExpired:
         return dict(job="", ok=False, secs=round(time.time() - t0, 1), code=None,
-                    why=f"dépassement du plafond ({timeout//60} min)")
+                    why=f"dépassement du plafond ({timeout/60:.0f} min)")
     except Exception as e:
         return dict(job="", ok=False, secs=round(time.time() - t0, 1), code=None,
                     why=_sans_chemin_perso(f"{type(e).__name__}: {e}")[:200])
@@ -549,7 +589,7 @@ def run_one(job, timeout):
                     why="" if ok else _sans_chemin_perso(str(why[0]))[:200])
     except subprocess.TimeoutExpired:
         return dict(job=job["id"], ok=False, secs=round(time.time() - t0, 1),
-                    code=None, why=f"dépassement du plafond ({timeout//60} min)")
+                    code=None, why=f"dépassement du plafond ({timeout/60:.0f} min)")
     except Exception as e:
         return dict(job=job["id"], ok=False, secs=round(time.time() - t0, 1),
                     code=None, why=_sans_chemin_perso(f"{type(e).__name__}: {e}")[:200])
@@ -909,11 +949,21 @@ def main():
 
     t0 = time.time()
     results = []
+    budget = BUDGET_PASSAGE_S.get(args.bucket)
+    echeance = t0 + budget if budget else None
+
+    def lancer_borne(j):
+        accorde = temps_accorde(timeout, echeance, time.time())
+        if not accorde:
+            return dict(job=j["id"], ok=False, secs=0, code=None,
+                        why=f"non lancé : budget du passage ({budget // 60} min) épuisé")
+        return run_one(j, accorde)
+
     for vague in niveaux:
         if not vague:
             continue
         with cf.ThreadPoolExecutor(max_workers=PARALLEL) as ex:
-            results += list(ex.map(lambda j: run_one(j, timeout), vague))
+            results += list(ex.map(lancer_borne, rapides_d_abord(vague)))
     elapsed = round(time.time() - t0, 1)
 
     small, big, absent, retires, fondus, perimes, casses, vides = collect(manifest)

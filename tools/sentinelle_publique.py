@@ -292,6 +292,13 @@ def github(methode, chemin, corps=None):
         return json.loads(brut) if brut else {}
 
 
+def passages_aboutis(passages):
+    """Les exécutions qui ont pu PUBLIER : ni annulées, ni en échec, ni expirées."""
+    return [r for r in passages
+            if r.get("conclusion") not in ("cancelled", "failure", "timed_out",
+                                           "startup_failure", "stale", "skipped")]
+
+
 def rattraper(cadences, etat, maintenant, a_blanc=False):
     """Relance `collect-<cadence>.yml` pour chaque cadence en retard. → lignes du rapport.
 
@@ -330,6 +337,10 @@ def rattraper(cadences, etat, maintenant, a_blanc=False):
             # manqué : c'est le collecteur qui a échoué, et relancer tout le seau
             # ne le réparera pas (l'alarme, elle, le dira). On ne relance que si le
             # dernier passage date de plus d'une cadence et d'une heure.
+            # ⚠ UN PASSAGE ANNULÉ N'EST PAS UN PASSAGE (26/12/2026). Celui du 21/12 a
+            # été annulé à 120 min sans rien publier ; compté comme « récent », il a
+            # empêché la relance et la journée entière a été perdue.
+            passages = passages_aboutis(passages)
             if passages:
                 try:
                     cree = datetime.strptime(passages[0]["created_at"], "%Y-%m-%dT%H:%M:%SZ")
