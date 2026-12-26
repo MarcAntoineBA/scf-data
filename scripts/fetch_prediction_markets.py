@@ -10,7 +10,8 @@ Source Phase 1+2 : Polymarket (gratuit, sans clé)
   - Gamma /public-search?q=KEYWORD  → events + markets imbriqués :
        question, outcomePrices, oneDay/Week/MonthPriceChange (Δ natifs), volume,
        liquidity, tags, clobTokenIds, endDate, slug.
-  - CLOB  /prices-history            → série temporelle (sparklines + modal détail).
+  - Data API /v2/prices-history      → série temporelle (sparklines + modal détail).
+                                        (remplace CLOB /prices-history, retiré : HTTP 410)
 
 Écrit dans ~/Library/Caches/site_crypto_finance/ (NON protégé TCC, comme les
 autres fetchers du site) :
@@ -164,6 +165,12 @@ OUTCOME_SHORT_SPAN_D  = 21      # …et si l'historique couvre moins de 21 jours
 
 GAMMA = "https://gamma-api.polymarket.com"
 CLOB  = "https://clob.polymarket.com"
+# 26/12/2026 — Polymarket a RETIRÉ clob…/prices-history (HTTP 410 « CLOB price
+# history has been retired », avec l'adresse de remplacement dans la réponse).
+# Paramètres : token_id (et non plus market), interval, bucket_seconds (secondes,
+# et non plus fidelity en minutes). Réponse : data[{timestamp, price}].
+# start/end sont bornés à 15 jours par la source : on reste sur interval=max.
+HISTORY_URL = "https://data-api.polymarket.com/v2/prices-history"
 UA    = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) CapitalAntifragile/1.0"
 
 SESSION = requests.Session()
@@ -187,7 +194,7 @@ SESSION.headers.update({"User-Agent": UA, "Accept": "application/json"})
 # ne change ; le contournement ne s'arme qu'après une erreur de certificat, et
 # si le blocage disparaît le fetcher repasse tout seul en direct.
 DOH_ENDPOINTS = ("https://cloudflare-dns.com/dns-query", "https://dns.google/resolve")
-PINNED_HOSTS  = ("gamma-api.polymarket.com", "clob.polymarket.com")
+PINNED_HOSTS  = ("gamma-api.polymarket.com", "clob.polymarket.com", "data-api.polymarket.com")
 _PINNED_IPS   = {}
 _ORIG_GETADDRINFO  = socket.getaddrinfo
 _dns_bypass_active = False
@@ -286,7 +293,16 @@ def _get_with_deadline(url, params, timeout, hard):
     return box["r"]
 
 
+# Adresses que la source a déclarées retirées (HTTP 410) pendant ce run. Le
+# 26/12/2026, 2 000 appels par run partaient vers une adresse morte et le journal
+# ne montrait qu'une pluie d'échecs identiques : on s'arrête au premier, et on
+# recopie ce que la source répond (elle y donne la nouvelle adresse).
+_RETIRED = set()
+
+
 def http_get(url, params=None, tries=4, timeout=20):
+    if url in _RETIRED:
+        return None
     last = None
     for i in range(tries):
         try:
@@ -298,6 +314,11 @@ def http_get(url, params=None, tries=4, timeout=20):
                 time.sleep(0.6 * (2 ** i))
                 continue
             last = f"HTTP {r.status_code}"
+            if r.status_code == 410:
+                _RETIRED.add(url)
+                sys.stderr.write(f"[PM] ALERTE : adresse RETIRÉE par la source, plus aucun appel "
+                                 f"ce run — {url} : {r.text[:400]}\n")
+                return None
             break
         except Exception as e:
             last = str(e)
@@ -672,15 +693,19 @@ def collect_for_theme(theme):
 
 # ── Backfill historique CLOB ───────────────────────────────────────────────────
 def fetch_history(token, sleep_s=None, fidelity=720):
-    """Série [[t_seconds, prob], ...] downsamplée (fidelity 720 ≈ 1 point/12h)."""
+    """Série [[t_seconds, prob], ...] downsamplée (fidelity en minutes, 720 = 1 point/12 h).
+
+    Au pas horaire la source ne remonte qu'à 30 jours : suffisant, ce pas n'est
+    demandé que pour les marchés de moins de OUTCOME_SHORT_SPAN_D jours."""
     if not token:
         return []
-    data = http_get(f"{CLOB}/prices-history", params={"market": token, "interval": "max", "fidelity": fidelity})
+    data = http_get(HISTORY_URL, params={"token_id": token, "interval": "max",
+                                         "bucket_seconds": int(fidelity) * 60})
     time.sleep(HISTORY_SLEEP if sleep_s is None else sleep_s)
-    pts = (data or {}).get("history", []) if isinstance(data, dict) else []
+    pts = (data.get("data") or []) if isinstance(data, dict) else []
     out = []
     for p in pts:
-        t = p.get("t"); v = safe_float(p.get("p"))
+        t = p.get("timestamp"); v = safe_float(p.get("price"))
         if t is None or v is None:
             continue
         out.append([int(t), round(v, 4)])
@@ -842,7 +867,7 @@ def write_outcomes(events, event_ts, now_s, n_fetched, n_entries, quiet=False):
     payload = {
         "updated": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "updated_ts": now_s,
-        "source": "Polymarket (CLOB prices-history — toutes les issues)",
+        "source": "Polymarket (Data API prices-history — toutes les issues)",
         "notes": "v = probabilité en pour mille ; instant du point k = t0 + k*st (secondes UTC). null = issue pas encore cotée.",
         "n_events": len(events),
         "n_series": sum(len(b.get("s") or []) for b in events.values()),
@@ -1520,7 +1545,7 @@ def main():
         # désigner deux moments différents.
         "updated": datetime.fromtimestamp(now_s).strftime("%d/%m/%Y %H:%M"),
         "updated_ts": now_s,
-        "source": "Polymarket (Gamma API · CLOB prices-history)",
+        "source": "Polymarket (Gamma API · Data API prices-history)",
         "notes": "Prix = probabilité implicite payée par de l'argent réel. Δ = points de probabilité.",
     })
 
