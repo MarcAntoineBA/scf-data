@@ -1,1 +1,1 @@
-window.__MODE_CRYPTO_LIVE__={"mode":"zen","dist_pct":-28.4,"price":49207.0,"ma":68726.0,"perf_30d":-17.81,"ref_asset":"BTC","ma_label":"MA100","updated":"2026-12-27T06:19:13.422220+00:00"};
+window.__MODE_CRYPTO_LIVE__={"mode":"zen","dist_pct":-28.02,"price":49472.0,"ma":68729.0,"perf_30d":-17.37,"ref_asset":"BTC","ma_label":"MA100","updated":"2026-12-27T07:38:02.674275+00:00"};
