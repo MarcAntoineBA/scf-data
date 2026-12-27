@@ -1,24 +1,18 @@
 {
  "bucket": "1h",
  "run": {
-  "ts": "2026-12-26T21:02:54Z",
+  "ts": "2026-12-27T00:56:09Z",
   "total": 26,
-  "ok": 25,
-  "secs": 613.3,
-  "changed": 39,
-  "versionnes": 26,
-  "pieces_jointes": 13,
+  "ok": 26,
+  "secs": 700.8,
+  "changed": 45,
+  "versionnes": 33,
+  "pieces_jointes": 12,
   "absents": 40,
   "muets": [
-   "crypto-pe-hist (4.5 h)",
-   "cryptoytd (5.1 h)"
+   "l1valuation (3.9 h)"
   ],
-  "failed": [
-   {
-    "job": "tradficycle",
-    "why": "[tradfi-cycle] FATAL build: HTTP Error 503: Backend.max_conn reached"
-   }
-  ]
+  "failed": []
  },
- "updated": "2026-12-26T21:02:54Z"
+ "updated": "2026-12-27T00:56:09Z"
 }
