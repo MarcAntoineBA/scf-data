@@ -1,23 +1,25 @@
 {
  "bucket": "1h",
  "run": {
-  "ts": "2026-12-28T12:11:18Z",
+  "ts": "2026-12-28T17:57:33Z",
   "total": 26,
-  "ok": 25,
-  "secs": 654.0,
+  "ok": 24,
+  "secs": 677.2,
   "changed": 43,
   "versionnes": 31,
   "pieces_jointes": 12,
-  "absents": 40,
-  "muets": [
-   "crypto-pe-hist (5.6 h)"
-  ],
+  "absents": 39,
+  "muets": [],
   "failed": [
    {
     "job": "l1valuation",
     "why": "[L1] REFUS d'écrire : 0/15 tokens avec MCap (cache précédent : 15) — source muette ou plafond d'appels atteint. Le cache précédent est conservé."
+   },
+   {
+    "job": "tradficycle",
+    "why": "[tradfi-cycle] FATAL build: HTTP Error 503: Backend.max_conn reached"
    }
   ]
  },
- "updated": "2026-12-28T12:11:18Z"
+ "updated": "2026-12-28T17:57:33Z"
 }
