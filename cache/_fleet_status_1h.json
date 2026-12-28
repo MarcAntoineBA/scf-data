@@ -1,15 +1,17 @@
 {
  "bucket": "1h",
  "run": {
-  "ts": "2026-12-28T06:37:18Z",
+  "ts": "2026-12-28T12:11:18Z",
   "total": 26,
   "ok": 25,
-  "secs": 726.3,
-  "changed": 45,
-  "versionnes": 33,
+  "secs": 654.0,
+  "changed": 43,
+  "versionnes": 31,
   "pieces_jointes": 12,
   "absents": 40,
-  "muets": [],
+  "muets": [
+   "crypto-pe-hist (5.6 h)"
+  ],
   "failed": [
    {
     "job": "l1valuation",
@@ -17,5 +19,5 @@
    }
   ]
  },
- "updated": "2026-12-28T06:37:18Z"
+ "updated": "2026-12-28T12:11:18Z"
 }
