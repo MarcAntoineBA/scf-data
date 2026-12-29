@@ -39,8 +39,17 @@ def extract_from_serpapi_cache():
     # ca, le sentiment Bulle_IA afficherait le mois courant deflate (ex juillet=39) tandis
     # que l'onglet montre le dernier mois COMPLET (ex juin=100) -> incoherence entre les
     # deux pages qui lisent pourtant la meme serie. cf project_bulle_ia_sentiment_source.
+    # 03/11/2026 : « mois courant » = celui de la PHOTO Google, pas celui d'aujourd'hui.
+    # Une photo du 27/10 lue le 03/11 faisait passer un octobre partiel (57) pour un
+    # mois complet (35 en vrai) ; l'indice de risque public oscillait entre 51 et 59
+    # selon le producteur qui avait écrit le dernier.
     cur_month = datetime.now().strftime("%Y-%m")
-    ai_rows = [r for r in ai_rows if r["date"][:7] != cur_month]
+    try:
+        meta = json.loads((SOURCE_CACHE.parent / "gtrends_cache_meta.json").read_text())
+        cur_month = min(cur_month, str(meta.get("updated_at", cur_month))[:7])
+    except Exception:
+        pass
+    ai_rows = [r for r in ai_rows if r["date"][:7] < cur_month]
     if not ai_rows:
         raise RuntimeError(f"keyword '{KEYWORD}' : plus de points apres exclusion du mois courant")
     ai_rows.sort(key=lambda r: r["date"])
@@ -70,6 +79,21 @@ def main():
             sys.stderr.write("[GTrends-AIbubble] keeping previous cache\n")
             return 0
         sys.exit(1)
+    # Contenu inchangé = fichier inchangé : réécrire une vieille photo la ferait passer
+    # pour la plus fraîche au déploiement, devant une collecte réellement plus récente.
+    try:
+        ancien = json.loads(CACHE_FILE.read_text())
+        if ancien.get("dates") == payload["dates"] and ancien.get("values") == payload["values"]:
+            sys.stderr.write("[GTrends-AIbubble] contenu inchangé, rien à écrire\n")
+            return 0
+        # Jamais en arrière : la série en place va plus loin que cette photo (l'autre
+        # producteur a une collecte plus récente). Vécu le 03/11 : la photo du Mac, arrêtée
+        # à septembre (48), est repassée devant octobre (35) : indice de risque 57 au lieu de 51.
+        if ancien.get("dates") and payload["dates"] and ancien["dates"][-1] > payload["dates"][-1]:
+            sys.stderr.write("[GTrends-AIbubble] photo plus ancienne que la série en place, rien à écrire\n")
+            return 0
+    except Exception:
+        pass
     payload["updated"] = datetime.now().isoformat()
     payload["source"]  = "google_trends_serpapi:AI bubble"
     write_outputs(payload)
