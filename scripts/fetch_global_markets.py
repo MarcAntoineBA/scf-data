@@ -8,7 +8,7 @@ Ecrit dans ~/Library/Caches/site_crypto_finance/ (non-TCC-protege) :
   - global_markets_cache.json  (structured data)
   - global_markets_cache.js    (window.__GLOBAL_MARKETS__ = {...};)
 
-Lance par launchd (com.bassetti.globalmarkets) toutes les 6h.
+Lance par launchd (scf.globalmarkets) toutes les 6h.
 
 Sources (all auditable):
   - yfinance (Yahoo Finance) for ETF fundamentals + index price history
@@ -204,6 +204,39 @@ def fetch_etf_fundamentals(etf_ticker, retries=3):
 # ──────────────────────────────────────────────────────────
 # Fetch price performance from index ticker
 # ──────────────────────────────────────────────────────────
+def clotures_csi300(debut):
+    """Clôtures officielles du CSI 300 (China Securities Index), en série datée, ou None.
+
+    Yahoo ne rend plus qu'UN point pour 000300.SS (29/12/2026). Même source que
+    fetch_comparateur_indices.py et les fiches des indices."""
+    import pandas as pd
+    import urllib.request
+    u = ("https://www.csindex.com.cn/csindex-home/perf/index-perf?indexCode=000300&startDate=%s&endDate=%s"
+         % (debut.strftime("%Y%m%d"), datetime.now().strftime("%Y%m%d")))
+    try:
+        req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://www.csindex.com.cn/"})
+        with urllib.request.urlopen(req, timeout=60) as rep:
+            lignes = json.loads(rep.read()).get("data") or []
+    except Exception as e:
+        sys.stderr.write(f"  [CSI 300] source officielle muette : {e}\n")
+        return None
+    pts = {str(x.get("tradeDate")): x.get("close") for x in lignes
+           if isinstance(x.get("close"), (int, float)) and x["close"] > 0}
+    if len(pts) < 100:
+        return None
+    ser = pd.Series(pts, dtype=float)
+    ser.index = pd.to_datetime(ser.index, format="%Y%m%d")
+    return ser.sort_index()
+
+
+def _il_y_a(jour, ans):
+    """La même date, `ans` années plus tôt (29 février → 28)."""
+    try:
+        return jour.replace(year=jour.year - ans)
+    except ValueError:
+        return jour.replace(year=jour.year - ans, day=28)
+
+
 def fetch_performance(ticker_str):
     result = {"price": None, "perf_ytd": None, "perf_1y": None, "perf_3y": None, "perf_5y": None}
     if not ticker_str:
@@ -213,7 +246,8 @@ def fetch_performance(ticker_str):
         start_5y = now - timedelta(days=5*365+30)
 
         hist = None
-        for attempt in range(3):
+        officielles = clotures_csi300(start_5y) if ticker_str == "000300.SS" else None
+        for attempt in range(0 if officielles is not None else 3):
             try:
                 tk = _ticker_hist(ticker_str)  # session neuve à chaque tentative
                 hist = tk.history(start=start_5y.strftime("%Y-%m-%d"), end=now.strftime("%Y-%m-%d"))
@@ -223,13 +257,13 @@ def fetch_performance(ticker_str):
                 break
             if attempt < 2:
                 time.sleep(1.5 * (attempt + 1))
-        if hist is None or hist.empty:
+        if officielles is None and (hist is None or hist.empty):
             return result
 
         # Yahoo renvoie souvent une dernière ligne Close=NaN (jour courant
         # incomplet, surtout sur les indices ^GSPC/^KS11…). float(NaN) puis round
         # → nan → tout devient None en aval. On purge les Close NaN d'abord.
-        closes = hist["Close"].dropna()
+        closes = officielles if officielles is not None else hist["Close"].dropna()
         if closes.empty:
             return result
 
@@ -237,30 +271,22 @@ def fetch_performance(ticker_str):
         result["price"] = round(current_price, 2)
 
         year_start = f"{now.year}-01-01"
-        ytd_data = closes[closes.index >= year_start]
-        if len(ytd_data) > 1:
-            first_price = float(ytd_data.iloc[0])
+        # Depuis le 1er janvier = depuis la DERNIÈRE clôture de l'année d'avant (convention de
+        # marché). Partir de la première clôture de l'année oubliait une séance.
+        avant = closes[closes.index < year_start]
+        if len(avant) and len(closes) > len(avant):
+            first_price = float(avant.iloc[-1])
             if first_price > 0:
                 result["perf_ytd"] = round((current_price / first_price - 1) * 100, 1)
 
-        d1y = now - timedelta(days=365)
-        c1y = closes[closes.index >= d1y.strftime("%Y-%m-%d")]
-        if len(c1y) > 1:
-            first_price = float(c1y.iloc[0])
-            if first_price > 0:
-                result["perf_1y"] = round((current_price / first_price - 1) * 100, 1)
-
-        d3y = now - timedelta(days=3*365)
-        c3y = closes[closes.index >= d3y.strftime("%Y-%m-%d")]
-        if len(c3y) > 1:
-            first_price = float(c3y.iloc[0])
-            if first_price > 0:
-                result["perf_3y"] = round((current_price / first_price - 1) * 100, 1)
-
-        if len(closes) > 100:
-            first_price = float(closes.iloc[0])
-            if first_price > 0:
-                result["perf_5y"] = round((current_price / first_price - 1) * 100, 1)
+        # N ans = depuis la dernière clôture connue N ans plus tôt, jour pour jour (même
+        # règle que les fiches des indices). Les « 5 ans » partaient de la première ligne
+        # téléchargée, soit un mois trop tôt : S&P 500 à +62,4 % au lieu de +57,2 %.
+        fin = closes.index[-1]
+        for cle, ans in (("perf_1y", 1), ("perf_3y", 3), ("perf_5y", 5)):
+            passe = closes[closes.index <= _il_y_a(fin, ans)]
+            if len(passe) and float(passe.iloc[-1]) > 0:
+                result[cle] = round((current_price / float(passe.iloc[-1]) - 1) * 100, 1)
 
     except Exception as e:
         sys.stderr.write(f"  [PERF {ticker_str}] error: {e}\n")
@@ -299,13 +325,9 @@ def fetch_all_markets():
         row.update(fund)
         perf = fetch_performance(m["index_ticker"])
         row.update(perf)
-        # Fallback ETF : l'indice (^GSPC, ^KS11…) renvoie parfois nan/None sur
-        # certaines fenêtres. On comble chaque champ perf manquant via l'ETF.
-        if any(row.get(k) is None for k in ("price", "perf_ytd", "perf_1y", "perf_3y", "perf_5y")):
-            perf2 = fetch_performance(m["etf"])
-            for k in ("price", "perf_ytd", "perf_1y", "perf_3y", "perf_5y"):
-                if row.get(k) is None and perf2.get(k) is not None:
-                    row[k] = perf2[k]
+        # 29/12/2026 : plus AUCUN repli sur le fonds. Un fonds américain cote en dollars : son
+        # prix et ses performances passaient sous le nom de l'indice (CSI 300 à 28,86 au lieu
+        # de 3 900). Un champ absent est repris du dernier relevé de l'INDICE (voir main).
         # Compute implied earnings growth YoY from price performance + P/E
         # Logic: EPS = Price / PE. If we know price change and PE stayed same, EPS grew by price change.
         # More precisely: EPS_growth ≈ Price_growth_1Y * (1 + 1/PE_change)
@@ -337,6 +359,58 @@ def fetch_benchmark():
     return bm
 
 
+REPRISE_MAX_J = 10
+
+
+def lire_precedent():
+    """Dernier relevé publié : le .json, sinon le .js."""
+    for f in (CACHE_JSON, CACHE_JS):
+        try:
+            t = f.read_text(encoding="utf-8")
+            return json.JSONDecoder().raw_decode(t[t.index("{"):])[0]
+        except Exception:
+            continue
+    return {}
+
+
+def ecarter_per_impossible(row):
+    """Vide le PER (et ce qui en dépend) quand il ne peut pas être vrai. Rend True si vidé.
+
+    Prix/actif net ÷ PER = rentabilité des fonds propres. Au-delà de 60 % pour un pays
+    entier, le bénéfice par part est faux : début décembre 2026, Yahoo a fait passer celui
+    du fonds brésilien de 3,13 à 130,26 et le PER du Bovespa de 10,3 à 0,2."""
+    pe, pb = row.get("pe"), row.get("pb")
+    if not pe or not (pe < 2 or (pb and pb / pe > 0.6)):
+        return False
+    for f in ("pe", "eps_ttm", "eps_growth"):
+        row[f] = None
+    return True
+
+
+def reprendre(row, old, champs, du):
+    """Reprend du relevé précédent les champs absents, 10 jours au plus. Rend leur nombre.
+
+    `repris_depuis` garde, champ par champ, la date du dernier vrai relevé : une valeur
+    reprise dix fois de suite ne se rajeunit pas."""
+    n = 0
+    dates = (old or {}).get("repris_depuis") or {}
+    for f in champs:
+        if row.get(f) is not None or not old or old.get(f) is None:
+            continue
+        depuis = dates.get(f) or du
+        try:
+            age = (datetime.now(timezone.utc).date() - datetime.strptime(depuis, "%Y-%m-%d").date()).days
+        except (TypeError, ValueError):
+            continue
+        if age > REPRISE_MAX_J:
+            continue
+        row[f] = old[f]
+        row["_stale"] = True
+        row.setdefault("repris_depuis", {})[f] = depuis
+        n += 1
+    return n
+
+
 # ──────────────────────────────────────────────────────────
 # Main
 # ──────────────────────────────────────────────────────────
@@ -352,16 +426,17 @@ def main():
     # Charge le cache précédent pour merge-préservation (anti-effacement).
     prev = {}
     prev_bm = {}
-    if CACHE_JSON.exists():
-        try:
-            _pc = json.load(open(CACHE_JSON, encoding="utf-8"))
-            for r in _pc.get("markets", []):
-                prev[r.get("name")] = r
-            prev_bm = _pc.get("benchmark", {}) or {}
-        except Exception as e:
-            sys.stderr.write(f"[GLOBAL] could not read prev cache: {e}\n")
+    _pc = lire_precedent()
+    for r in _pc.get("markets", []):
+        ecarter_per_impossible(r)
+        prev[r.get("name")] = r
+    prev_bm = _pc.get("benchmark", {}) or {}
+    prev_du = (_pc.get("genere_le") or "")[:10]
 
     markets = fetch_all_markets()
+    for row in markets:
+        if ecarter_per_impossible(row):
+            sys.stderr.write(f"[GLOBAL] PER impossible écarté : {row.get('name')}\n")
     benchmark = fetch_benchmark()
 
     # ── Merge-préservation : si un champ revient None ce run (rate-limit Yahoo),
@@ -369,16 +444,7 @@ def main():
     # garde-fou qui manquait → SPY/EWJ/… se vidaient à chaque run raté. ──
     MERGE_FIELDS = ["pe", "pb", "div_yield", "rev_growth", "eps_growth", "forward_pe",
                     "eps_ttm", "price", "perf_ytd", "perf_1y", "perf_3y", "perf_5y"]
-    restored = 0
-    for row in markets:
-        old = prev.get(row.get("name"))
-        if not old:
-            continue
-        for f in MERGE_FIELDS:
-            if row.get(f) is None and old.get(f) is not None:
-                row[f] = old[f]
-                row["_stale"] = True
-                restored += 1
+    restored = sum(reprendre(row, prev.get(row.get("name")), MERGE_FIELDS, prev_du) for row in markets)
     for f in MERGE_FIELDS:
         if benchmark.get(f) is None and prev_bm.get(f) is not None:
             benchmark[f] = prev_bm[f]
@@ -408,7 +474,7 @@ def main():
         "updated": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "sources": {
             "fundamentals": "Yahoo Finance (ETF info: SPY, EWJ, MCHI, INDA, etc.)",
-            "performance": "Yahoo Finance (index historical prices)",
+            "performance": "Yahoo Finance (index historical prices) ; CSI 300 : China Securities Index",
             "audit_urls": {
                 "SPY": "https://finance.yahoo.com/quote/SPY/",
                 "EWJ": "https://finance.yahoo.com/quote/EWJ/",
