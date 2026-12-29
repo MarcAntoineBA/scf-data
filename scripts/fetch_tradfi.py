@@ -57,6 +57,56 @@ except Exception:
 # ─────────────────────────────────────────────────────────────────────────
 _FAVICON_CACHE = {}
 
+# 26/12/2026 — LES LOGOS FAISAIENT PERDRE LES COURS. Les 586 logos étaient
+# retéléchargés à CHAQUE passage, entre la collecte des cours et leur écriture.
+# Sur une ligne lente, le chien de garde tuait le programme pendant cette phase :
+# quarante minutes de cours perdues, page figée au 21/12. Un logo déjà connu est
+# donc repris du relevé précédent ; seuls les nouveaux, et un trentième des anciens
+# chaque jour, repassent par le réseau, dans un temps borné.
+_LOGOS_CONNUS = {}            # symbole → image du relevé précédent
+LOGOS_BUDGET_S = 60
+LOGOS_RUN_MAX_S = 30 * 60     # au-delà, plus aucun logo : on passe à l'écriture
+
+
+def retenir_logos(prev_cache):
+    """Mémorise les vrais logos du relevé précédent (jamais les lettres de repli)."""
+    for n in (prev_cache or {}).get("narratives") or []:
+        for t in n.get("tokens") or []:
+            sym, img = t.get("symbol"), t.get("image") or ""
+            if sym and img.startswith("data:image/") and img != _letter_avatar_data_uri(sym):
+                _LOGOS_CONNUS[sym] = img
+    return len(_LOGOS_CONNUS)
+
+
+def poser_logos(out, unique_domains, ecoule_s, jour=None):
+    """Pose une image sur chaque titre. Rend (repris, cherchés, trouvés)."""
+    import zlib
+    from concurrent.futures import ThreadPoolExecutor as _Pool, wait as _wait
+    jour = int(time.time() // 86400) if jour is None else jour
+    a_chercher, repris = [], 0
+    for dom, syms in unique_domains.items():
+        connu = next((_LOGOS_CONNUS[s] for s in syms if s in _LOGOS_CONNUS), None)
+        for s in syms:
+            out[s]["image"] = connu or _letter_avatar_data_uri(s)
+        repris += bool(connu)
+        if not connu or zlib.crc32(dom.encode()) % 30 == jour % 30:
+            a_chercher.append(dom)
+    if not a_chercher or ecoule_s > LOGOS_RUN_MAX_S:
+        return repris, 0, 0
+    ex = _Pool(max_workers=16)
+    taches = {ex.submit(inline_favicon, d, unique_domains[d][0]): d for d in a_chercher}
+    finies, _ = _wait(taches, timeout=LOGOS_BUDGET_S)
+    ex.shutdown(wait=False, cancel_futures=True)
+    trouves = 0
+    for f in finies:
+        d = taches[f]
+        if f.exception() or _FAVICON_CACHE.get(d.lower()) in (None, "__FALLBACK__"):
+            continue          # rien de mieux que ce qui est déjà posé
+        trouves += 1
+        for s in unique_domains[d]:
+            out[s]["image"] = f.result()
+    return repris, len(a_chercher), trouves
+
 def _letter_avatar_data_uri(symbol, color="#6a7094"):
     letter = ((symbol or "?")[0] or "?").upper()
     svg = (
@@ -426,7 +476,6 @@ def fetch_stooq_snapshot(yahoo_sym):
 
 
 HIST_DAYS = 1825            # 5 ans
-
 # ⚠ Constante conservée pour mémoire, et INUTILISÉE depuis le 28/08/2026.
 # Elle bornait à trois le nombre de titres servant au momentum long — la jambe
 # qui pèse cinquante-cinq pour cent du score composite. Vérifié : elle n'a plus
@@ -495,10 +544,56 @@ SUFFIX_CURRENCY = {
 }
 
 
+# ⚠ DEVISE DE COTATION RÉELLE des places à sous-unité (07/10/2026). Le suffixe « .L » faisait
+# supposer une cotation en PENCE (division par 100) et la livre : InterContinental Hotels (IHG.L)
+# cote à Londres en DOLLARS (159,65 $) — sa capitalisation sortait à 0,31 Md$ pour ~31. Pour .L et
+# .JO, la devise que Yahoo annonce (meta.currency : « GBp », « USD », « ZAc ») est lue une fois et
+# gardée une semaine ; sans réponse, l'ancienne règle (pence / cents) s'applique.
+_COTATION_FICHIER = CACHE_DIR / "devises_cotation.json"
+_COTATION = None
+_SOUS_UNITES = {"GBp": "GBP", "GBX": "GBP", "ZAc": "ZAR", "ZAC": "ZAR"}
+
+
+def devise_cotation(yahoo_symbol):
+    """La devise annoncée par Yahoo pour un titre de Londres ou Johannesburg, ou None."""
+    global _COTATION
+    if not yahoo_symbol or not (yahoo_symbol.endswith(".L") or yahoo_symbol.endswith(".JO")):
+        return None
+    if _COTATION is None:
+        try:
+            _COTATION = json.loads(_COTATION_FICHIER.read_text(encoding="utf-8"))
+        except Exception:
+            _COTATION = {}
+    e = _COTATION.get(yahoo_symbol)
+    if e and time.time() - e.get("t", 0) < 7 * 86400:
+        return e.get("c")
+    c = None
+    try:
+        req = urllib.request.Request("https://query1.finance.yahoo.com/v8/finance/chart/%s?range=1d&interval=1d" % yahoo_symbol,
+                                     headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            c = json.loads(r.read())["chart"]["result"][0]["meta"].get("currency")
+    except Exception:
+        c = None
+    if c:
+        _COTATION[yahoo_symbol] = {"c": c, "t": time.time()}
+        try:
+            tmp = _COTATION_FICHIER.with_suffix(".tmp")
+            tmp.write_text(json.dumps(_COTATION), encoding="utf-8")
+            tmp.replace(_COTATION_FICHIER)
+        except Exception:
+            pass
+    return c or (e or {}).get("c")
+
+
 def detect_currency(yahoo_symbol):
-    """Infer currency from Yahoo ticker suffix."""
+    """Infer currency from Yahoo ticker suffix (Londres et Johannesburg : la devise réellement
+    annoncée par Yahoo, voir devise_cotation)."""
     if not yahoo_symbol or "." not in yahoo_symbol:
         return "USD"
+    c = devise_cotation(yahoo_symbol)
+    if c:
+        return _SOUS_UNITES.get(c, c.upper())
     suffix = yahoo_symbol.rsplit(".", 1)[-1]
     return SUFFIX_CURRENCY.get(suffix, "USD")
 
@@ -702,8 +797,32 @@ def normalize_local_price(price_local, symbol):
     1/100 ZAR) while currency is reported as ZAR. Same /100 normalization
     (Naspers, MTN, Standard Bank, Shoprite…)."""
     if symbol and (symbol.endswith(".L") or symbol.endswith(".JO")):
-        return price_local / 100.0
+        c = devise_cotation(symbol)
+        if c is None or c in _SOUS_UNITES:          # pence / cents (ou inconnu : l'ancienne règle)
+            return price_local / 100.0
     return price_local
+
+
+def capitalisation_usd(titre, symbol, cours_usd, currency, fx_rates):
+    """Capitalisation en dollars = nombre d'actions × cours déjà converti. 0 si inconnue.
+
+    29/12/2026 : on convertissait `fast_info.market_cap`. yfinance 1.2 (Mac) le rend en
+    pence et en cents, yfinance 1.9 (cloud) en livres et en rands : le même code divisait
+    par 100 une fois de trop, et la copie du cloud donnait HSBC à 2,7 Md$ au lieu de 268.
+    Actions × cours ne dépend d'aucune convention de l'outil."""
+    try:
+        actions = float(getattr(titre.fast_info, "shares", 0) or 0)
+    except Exception:
+        actions = 0
+    if actions > 0 and cours_usd:
+        return actions * cours_usd
+    # `info["marketCap"]` est toujours en unité principale (livres, rands) : pas de symbole
+    # transmis à apply_fx, donc pas de division par 100.
+    try:
+        capi = float((titre.info or {}).get("marketCap") or 0)
+    except Exception:
+        capi = 0
+    return (apply_fx(capi, currency, fx_rates) or 0) if capi else 0
 
 
 def apply_fx(price_local, currency, fx_rates, date_str=None, symbol=None):
@@ -716,6 +835,11 @@ def apply_fx(price_local, currency, fx_rates, date_str=None, symbol=None):
     treat None as "exclude this stock from aggregates" rather than mixing
     raw local-currency values into mcap-weighted means (the bug that made
     BBCA.JK contribute 731 113 B$ to Banques Asie)."""
+    # Une grandeur ABSENTE reste absente (une banque n'a pas d'EBITDA). Sans cette
+    # ligne, None × taux levait une exception qui faisait perdre la société entière :
+    # 65 banques et assureurs hors des États-Unis le 26/12/2026.
+    if price_local is None:
+        return None
     price_local = normalize_local_price(price_local, symbol)
     if currency == "USD" or not currency:
         return price_local
@@ -851,7 +975,8 @@ STOCKS = {
     "MRK":    {"name": "Merck",               "domain": "merck.com",       "x": "NYSE", "region": "US"},
     "PFE":    {"name": "Pfizer",              "domain": "pfizer.com",      "x": "NYSE", "region": "US"},
     "AZN.L":  {"name": "AstraZeneca",         "domain": "astrazeneca.com", "x": "London", "region": "UK"},
-    "ROG.SW": {"name": "Roche Holding",       "domain": "roche.com",       "x": "Swiss", "region": "Europe"},
+    # ROG.SW -> RO.SW (10/09/2026) : Yahoo a cesse de servir le bon de jouissance ROG ; RO est l'action.
+    "RO.SW":  {"name": "Roche Holding",       "domain": "roche.com",       "x": "Swiss", "region": "Europe"},
     "NOVN.SW":{"name": "Novartis",            "domain": "novartis.com",    "x": "Swiss", "region": "Europe"},
     "ABBV":   {"name": "AbbVie",              "domain": "abbvie.com",      "x": "NYSE", "region": "US"},
     # ──── Luxury Europe ─────────────────────────────────────────────
@@ -939,7 +1064,8 @@ STOCKS = {
     "NU":     {"name": "Nu Holdings",         "domain": "nu.com.br",       "x": "NYSE", "region": "LatAm"},
     "SOFI":   {"name": "SoFi Technologies",   "domain": "sofi.com",        "x": "NASDAQ", "region": "US"},
     "AFRM":   {"name": "Affirm",              "domain": "affirm.com",      "x": "NASDAQ", "region": "US"},
-    "FI":     {"name": "Fiserv",              "domain": "fiserv.com",      "x": "NYSE", "region": "US"},
+    # FI -> FISV (10/09/2026) : le code FI ne renvoie plus rien ; FISV est de nouveau servi.
+    "FISV":   {"name": "Fiserv",              "domain": "fiserv.com",      "x": "NYSE", "region": "US"},
     "WISE.L": {"name": "Wise",                "domain": "wise.com",        "x": "London", "region": "UK"},
     # ──── Biotech ────────────────────────────────────────────────────
     "AMGN":   {"name": "Amgen",               "domain": "amgen.com",       "x": "NASDAQ", "region": "US"},
@@ -965,8 +1091,8 @@ STOCKS = {
     "TMUS":   {"name": "T-Mobile US",         "domain": "t-mobile.com",    "x": "NASDAQ", "region": "US"},
     "VOD.L":  {"name": "Vodafone",            "domain": "vodafone.com",    "x": "London", "region": "UK"},
     "DTE.DE": {"name": "Deutsche Telekom",    "domain": "telekom.com",     "x": "XETRA", "region": "Europe"},
-    "ORAN":   {"name": "Orange (ADR)",        "domain": "orange.com",      "x": "NYSE (ADR)", "region": "Europe"},
-    "NTT":    {"name": "NTT (ADR)",           "domain": "global.ntt",      "x": "NYSE (ADR)", "region": "Japan"},
+    # ORAN -> ORA.PA (10/09/2026) : ADR mort ; cotation de Paris.
+    "ORA.PA": {"name": "Orange",              "domain": "orange.com",      "x": "Paris", "region": "Europe"},
     "BT-A.L": {"name": "BT Group",            "domain": "bt.com",          "x": "London", "region": "UK"},
     # ──── Travel & Hospitality ──────────────────────────────────────
     "BKNG":   {"name": "Booking Holdings",    "domain": "bookingholdings.com","x": "NASDAQ", "region": "US"},
@@ -1170,7 +1296,8 @@ STOCKS = {
     "BKSY":   {"name": "BlackSky",            "domain": "blacksky.com",    "x": "NYSE", "region": "US"},
     # ──── Shipping & Maritime ───────────────────────────────────────
     "ZIM":    {"name": "ZIM Integrated Shipping","domain":"zim.com",       "x": "NYSE", "region": "Middle_East"},
-    "GOGL":   {"name": "Golden Ocean",        "domain": "goldenocean.bm",  "x": "NASDAQ", "region": "US"},
+    # GOGL -> CMBT (10/09/2026) : GOGL est devenu un ETF Google 2x apres la fusion Golden Ocean/CMB.TECH.
+    "CMBT":   {"name": "CMB.TECH (ex-Golden Ocean)", "domain": "cmb.tech", "x": "NYSE", "region": "Europe"},
     "SBLK":   {"name": "Star Bulk Carriers",  "domain": "starbulk.com",    "x": "NASDAQ", "region": "US"},
     "FLNG":   {"name": "FLEX LNG",            "domain": "flexlng.com",     "x": "NYSE", "region": "US"},
     "MAERSK-B.CO":{"name":"A.P. Møller-Mærsk","domain": "maersk.com",      "x": "Copenhagen", "region": "Europe"},
@@ -1180,7 +1307,7 @@ STOCKS = {
     "2603.TW":{"name": "Evergreen Marine",    "domain": "evergreen-marine.com","x": "Taipei", "region": "Korea_Taiwan"},
     # ──── AI Software / Data ────────────────────────────────────────
     "AI":     {"name": "C3.ai",               "domain": "c3.ai",           "x": "NYSE", "region": "US"},
-    "CFLT":   {"name": "Confluent",           "domain": "confluent.io",    "x": "NASDAQ", "region": "US"},
+    # CFLT retiré le 10/09/2026 : Confluent n'est plus coté.
     "ESTC":   {"name": "Elastic",             "domain": "elastic.co",      "x": "NYSE", "region": "US"},
     # ──── Paris sportifs & Casinos ──────────────────────────────────
     "DKNG":   {"name": "DraftKings",          "domain": "draftkings.com",  "x": "NASDAQ", "region": "US"},
@@ -1202,7 +1329,7 @@ STOCKS = {
     "4568.T": {"name": "Daiichi Sankyo",      "domain": "daiichisankyo.com","x": "Tokyo", "region": "Japan"},
     # ──── Mineurs d'or mondial ──────────────────────────────────────
     "NST.AX": {"name": "Northern Star Resources","domain": "nsrltd.com",   "x": "ASX", "region": "Australia"},
-    "0601.HK":{"name": "Zijin Mining",        "domain": "zijinmining.com", "x": "Hong Kong", "region": "China"},
+    "2899.HK":{"name": "Zijin Mining",        "domain": "zijinmining.com", "x": "Hong Kong", "region": "China"},
     # ──── Luxe Asie ─────────────────────────────────────────────────
     "1929.HK":{"name": "Chow Tai Fook Jewellery","domain":"ctfjewellery.com","x":"Hong Kong", "region": "China"},
     "600519.SS":{"name":"Kweichow Moutai",    "domain": "moutaichina.com", "x": "Shanghai", "region": "China"},
@@ -1311,7 +1438,7 @@ STOCKS = {
     "PUB.PA": {"name": "Publicis Groupe",     "domain": "publicisgroupe.com","x": "Paris","region":"Europe"},
     "CA.PA":  {"name": "Carrefour",           "domain": "carrefour.com",   "x": "Paris","region":"Europe"},
     "VIE.PA": {"name": "Veolia",              "domain": "veolia.com",      "x": "Paris","region":"Europe"},
-    "MC.SW":  {"name": "Swatch Group",        "domain": "swatchgroup.com", "x": "Swiss","region":"Europe"},
+    "UHR.SW": {"name": "Swatch Group",        "domain": "swatchgroup.com", "x": "Swiss","region":"Europe"},
     "GIVN.SW":{"name": "Givaudan",            "domain": "givaudan.com",    "x": "Swiss","region":"Europe"},
     "FME.DE": {"name": "Fresenius Medical",   "domain": "freseniusmedicalcare.com","x":"XETRA","region":"Europe"},
     "BAS.DE": {"name": "BASF",                "domain": "basf.com",        "x": "XETRA","region":"Europe"},
@@ -1332,8 +1459,10 @@ STOCKS = {
     "NOVO-B.CO":{"name":"Novo Nordisk (DK)",  "domain":"novonordisk.com",  "x": "Copenhagen","region":"Europe"},
     "CARL-B.CO":{"name":"Carlsberg",          "domain": "carlsberggroup.com","x":"Copenhagen","region":"Europe"},
     "KNEBV.HE":{"name": "Kone",               "domain": "kone.com",        "x": "Helsinki","region":"Europe"},
-    "CRH.L":  {"name": "CRH",                 "domain": "crh.com",         "x": "London","region":"Europe"},
-    "ATLN.SW":{"name": "Alcon",               "domain": "alcon.com",       "x": "Swiss","region":"Europe"},
+    # CRH.L -> CRH (10/09/2026) : CRH a deplace sa cotation primaire a New York ; le reliquat londonien affichait 1,19 et -98,98 % sur 7j.
+    "CRH":    {"name": "CRH",                 "domain": "crh.com",         "x": "NYSE","region":"Europe"},
+    # ATLN.SW -> ALC.SW (10/09/2026) : ATLN mort ; ALC est le code servi.
+    "ALC.SW":{"name": "Alcon",              "domain": "alcon.com",       "x": "Swiss","region":"Europe"},
     "LONN.SW":{"name": "Lonza Group",         "domain": "lonza.com",       "x": "Swiss","region":"Europe"},
     "SIKA.SW":{"name": "Sika",                "domain": "sika.com",        "x": "Swiss","region":"Europe"},
     "PRX.L":  {"name": "Prudential (UK-2)",   "domain":"prudentialplc.com","x": "London","region":"UK"},
@@ -1344,6 +1473,8 @@ STOCKS = {
     "6920.T": {"name": "Lasertec",            "domain": "lasertec.co.jp",  "x": "Tokyo","region":"Japan"},
     "8001.T": {"name": "Itochu",              "domain": "itochu.co.jp",    "x": "Tokyo","region":"Japan"},
     "8031.T": {"name": "Mitsui & Co.",        "domain": "mitsui.com",      "x": "Tokyo","region":"Japan"},
+    # Devenu constituant des Télécoms le 10/09/2026 en remplacement de l'ADR
+    # "NTT", que Yahoo ne sert plus que comme un fonds nommé « 193502 », sans cours.
     "9432.T": {"name": "NTT (Tokyo)",         "domain": "ntt.co.jp",       "x": "Tokyo","region":"Japan"},
     "9433.T": {"name": "KDDI",                "domain": "kddi.com",        "x": "Tokyo","region":"Japan"},
     "9434.T": {"name": "SoftBank Corp.",      "domain": "softbank.jp",     "x": "Tokyo","region":"Japan"},
@@ -1392,7 +1523,7 @@ STOCKS = {
     "KOTAKBANK.NS":{"name":"Kotak Mahindra Bank","domain":"kotak.com",     "x": "NSE","region":"India"},
     "AXISBANK.NS":{"name":"Axis Bank",        "domain": "axisbank.com",    "x": "NSE","region":"India"},
     "SUNPHARMA.NS":{"name":"Sun Pharmaceutical","domain":"sunpharma.com",  "x": "NSE","region":"India"},
-    "TATAMOTORS.NS":{"name":"Tata Motors",    "domain": "tatamotors.com",  "x": "NSE","region":"India"},
+    # TATAMOTORS.NS retiré le 10/09/2026 : scindé en TMPV.NS (particuliers) et TMCV.NS (utilitaires).
     "BAJAJ-AUTO.NS":{"name":"Bajaj Auto",     "domain": "bajajauto.com",   "x": "NSE","region":"India"},
     "NTPC.NS":{"name":"NTPC (India utility)", "domain": "ntpc.co.in",      "x": "NSE","region":"India"},
     # LatAm additions
@@ -1434,7 +1565,7 @@ STOCKS = {
     "1120.SR":{"name":"Al Rajhi Bank",        "domain": "alrajhibank.com.sa","x":"Tadawul","region":"Middle_East"},
     "2082.SR":{"name":"ACWA Power",           "domain": "acwapower.com",   "x": "Tadawul","region":"Middle_East"},
     "EMIRATESNBD.AE":{"name":"Emirates NBD",  "domain":"emiratesnbd.com",  "x": "Dubai","region":"Middle_East"},
-    "EAND.AE":{"name":"Etisalat (e&)",        "domain": "etisalat.ae",     "x": "Abu Dhabi","region":"Middle_East"},
+    # EAND.AE retiré le 10/09/2026 : e& n'a plus aucune couverture Yahoo.
     # ──── Sportswear & Fitness (nouveau secteur) ────────────────────
     "NKE":    {"name": "Nike",                "domain": "nike.com",        "x": "NYSE","region":"US"},
     "LULU":   {"name": "Lululemon",           "domain": "lululemon.com",   "x": "NASDAQ","region":"US"},
@@ -1503,7 +1634,8 @@ STOCKS = {
     "LGEN.L":  {"name":"Legal & General",     "domain":"legalandgeneral.com","x":"London","region":"UK"},
     "HLN.L":   {"name":"Haleon (consumer health)","domain":"haleon.com",   "x":"London","region":"UK"},
     # ──── Europe continentale — leaders manquants ──────────────────
-    "TEF":     {"name":"Telefónica (ADR)",    "domain":"telefonica.com",   "x":"NYSE (ADR)","region":"Europe"},
+    # TEF -> TEF.MC (10/09/2026) : ADR mort ; cotation de Madrid.
+    "TEF.MC":  {"name":"Telefónica",          "domain":"telefonica.com",   "x":"Madrid","region":"Europe"},
     "PHG":     {"name":"Philips (ADR)",       "domain":"philips.com",      "x":"NYSE (ADR)","region":"Europe"},
     "VOLV-B.ST":{"name":"Volvo Group",        "domain":"volvogroup.com",   "x":"Stockholm","region":"Europe"},
     "ERIC-B.ST":{"name":"Ericsson",           "domain":"ericsson.com",     "x":"Stockholm","region":"Europe"},
@@ -1533,7 +1665,8 @@ STOCKS = {
     "WTC.AX":  {"name":"WiseTech Global",     "domain":"wisetechglobal.com","x":"ASX","region":"Australia"},
     "STO.AX":  {"name":"Santos (Aus oil)",    "domain":"santos.com",       "x":"ASX","region":"Australia"},
     # ──── ASEAN — leaders manquants ────────────────────────────────
-    "C31.SI":  {"name":"CapitaLand",          "domain":"capitaland.com",   "x":"Singapore","region":"ASEAN"},
+    # C31.SI -> 9CI.SI (10/09/2026) : C31 mort apres la restructuration ; 9CI est l'entite cotee.
+    "9CI.SI":  {"name":"CapitaLand Investment","domain":"capitaland.com",  "x":"Singapore","region":"ASEAN"},
     "J36.SI":  {"name":"Jardine Matheson",    "domain":"jardines.com",     "x":"Singapore","region":"ASEAN"},
     "AOT.BK":  {"name":"Airports of Thailand","domain":"airportthai.co.th","x":"Bangkok","region":"ASEAN"},
     "CPALL.BK":{"name":"CP All (7-Eleven Thai)","domain":"cpall.co.th",    "x":"Bangkok","region":"ASEAN"},
@@ -1548,7 +1681,8 @@ STOCKS = {
     # ──── LatAm — leaders manquants ────────────────────────────────
     "BBAS3.SA":{"name":"Banco do Brasil",     "domain":"bb.com.br",        "x":"B3","region":"LatAm"},
     "GFNORTEO.MX":{"name":"Banorte",          "domain":"banorte.com",      "x":"Mexico","region":"LatAm"},
-    "JBSS3.SA":{"name":"JBS (meat global #1)","domain":"jbs.com.br",       "x":"B3","region":"LatAm"},
+    # JBSS3.SA -> JBS (10/09/2026) : JBS a bascule sa cotation primaire a New York.
+    "JBS":     {"name":"JBS (viande, n°1 mondial)","domain":"jbs.com.br",  "x":"NYSE","region":"LatAm"},
     # ──── Robotique Chine — leaders manquants ─────────────────────
     "300124.SZ":{"name":"Inovance Technology","domain":"inovance.com",     "x":"Shenzhen","region":"China"},
     "000333.SZ":{"name":"Midea Group (owns KUKA)","domain":"midea.com",    "x":"Shenzhen","region":"China"},
@@ -1597,7 +1731,7 @@ STOCKS = {
     # Logiciels & IT Services — Japon
     "6702.T":    {"name":"Fujitsu",             "domain":"fujitsu.com",     "x":"Tokyo","region":"Japan"},
     "6701.T":    {"name":"NEC",                 "domain":"nec.com",         "x":"Tokyo","region":"Japan"},
-    "9613.T":    {"name":"NTT Data",            "domain":"nttdata.com",     "x":"Tokyo","region":"Japan"},
+    # 9613.T retiré le 10/09/2026 : NTT Data absorbé par NTT (9432.T) — le garder ferait doublon.
     "4684.T":    {"name":"Obic",                "domain":"obic.co.jp",      "x":"Tokyo","region":"Japan"},
     # Cybersécurité — Europe
     "HO.PA":     {"name":"Thales",              "domain":"thalesgroup.com", "x":"Paris","region":"Europe"},
@@ -1614,7 +1748,7 @@ STOCKS = {
     "NTR":       {"name":"Nutrien",              "domain":"nutrien.com",     "x":"NYSE (ADR)","region":"Canada"},
     "BAYN.DE":   {"name":"Bayer",                "domain":"bayer.com",       "x":"XETRA","region":"Europe"},
     "F34.SI":    {"name":"Wilmar International", "domain":"wilmar-international.com","x":"Singapore","region":"ASEAN"},
-    "0506.HK":   {"name":"COFCO Joycome",        "domain":"cofco.com",       "x":"Hong Kong","region":"China"},
+    "1610.HK":   {"name":"COFCO Joycome",        "domain":"cofco.com",       "x":"Hong Kong","region":"China"},
     # Space Economy — ex-US
     "9348.T":    {"name":"ispace",               "domain":"ispace-inc.com",  "x":"Tokyo","region":"Japan"},
     "ETL.PA":    {"name":"Eutelsat Communications","domain":"eutelsat.com",  "x":"Paris","region":"Europe"},
@@ -1641,7 +1775,8 @@ STOCKS = {
     # Restauration & Fast Food — Asie
     "7550.T":    {"name":"Zensho Holdings",      "domain":"zensho.co.jp",    "x":"Tokyo","region":"Japan"},
     "3197.T":    {"name":"Skylark Holdings",     "domain":"skylark.co.jp",   "x":"Tokyo","region":"Japan"},
-    "JFC.PS":    {"name":"Jollibee Foods",       "domain":"jollibee.com.ph", "x":"Philippines","region":"ASEAN"},
+    # JFC.PS -> JBFCY (10/09/2026) : la ligne de Manille n'est plus servie par Yahoo ; seul l'ADR l'est.
+    "JBFCY":     {"name":"Jollibee Foods",       "domain":"jollibee.com.ph", "x":"NYSE (ADR)","region":"ASEAN"},
     # Utilities — ex-US/Europe
     "FTS.TO":    {"name":"Fortis",               "domain":"fortisinc.com",   "x":"TSX","region":"Canada"},
     "9501.T":    {"name":"TEPCO (Tokyo Electric)","domain":"tepco.co.jp",    "x":"Tokyo","region":"Japan"},
@@ -1702,7 +1837,8 @@ STOCKS = {
     "BRITANNIA.NS":{"name":"Britannia Industries","domain":"britannia.co.in","x":"NSE","region":"India"},
     "NESTLEIND.NS":{"name":"Nestle India",       "domain":"nestle.in",       "x":"NSE","region":"India"},
     # Fintech & Paiements — Asie
-    "7169.T":    {"name":"GMO Payment Gateway",  "domain":"gmo-pg.com",      "x":"Tokyo","region":"Japan"},
+    # 7169.T -> 3769.T (10/09/2026) : changement de code a Tokyo.
+    "3769.T":    {"name":"GMO Payment Gateway",  "domain":"gmo-pg.com",      "x":"Tokyo","region":"Japan"},
     "4385.T":    {"name":"Mercari",              "domain":"mercari.com",     "x":"Tokyo","region":"Japan"},
     "377300.KS": {"name":"KakaoPay",             "domain":"kakaopay.com",    "x":"Seoul","region":"Korea_Taiwan"},
     # Lithium & Chimie — Japon purs chimistes
@@ -1779,6 +1915,22 @@ STOCKS = {
     "JUBLFOOD.NS":{"name":"Jubilant FoodWorks", "domain":"jubilantfoodworks.com","x":"NSE","region":"India"},
     "PIDILITIND.NS":{"name":"Pidilite Industries","domain":"pidilite.com",   "x":"NSE","region":"India"},
     "SRF.NS":   {"name":"SRF Limited",          "domain":"srf.com",          "x":"NSE","region":"India"},
+    # ── Ajouts du 10/09/2026 : Beauté & Cosmétiques, Mode & Habillement, scission Tata Motors ──
+    "BEI.DE": {"name": "Beiersdorf (Nivea)", "domain": "beiersdorf.com", "x": "XETRA", "region": "Europe"},
+    "4452.T": {"name": "Kao", "domain": "kao.com", "x": "Tokyo", "region": "Japan"},
+    "COTY": {"name": "Coty", "domain": "coty.com", "x": "NYSE", "region": "US"},
+    "PUIG.MC": {"name": "Puig", "domain": "puig.com", "x": "Madrid", "region": "Europe"},
+    "ELF": {"name": "e.l.f. Beauty", "domain": "elfbeauty.com", "x": "NYSE", "region": "US"},
+    "ULTA": {"name": "Ulta Beauty", "domain": "ulta.com", "x": "NYSE", "region": "US"},
+    "ITP.PA": {"name": "Interparfums", "domain": "interparfums.fr", "x": "Paris", "region": "Europe"},
+    "4922.T": {"name": "Kosé", "domain": "kose.co.jp", "x": "Tokyo", "region": "Japan"},
+    "HM-B.ST": {"name": "H&M", "domain": "hmgroup.com", "x": "Stockholm", "region": "Europe"},
+    "NXT.L": {"name": "Next", "domain": "nextplc.co.uk", "x": "London", "region": "UK"},
+    "GAP": {"name": "Gap Inc.", "domain": "gapinc.com", "x": "NYSE", "region": "US"},
+    "LEVI": {"name": "Levi Strauss", "domain": "levistrauss.com", "x": "NYSE", "region": "US"},
+    "2331.HK": {"name": "Li Ning", "domain": "lining.com", "x": "Hong Kong", "region": "China"},
+    "TMPV.NS": {"name": "Tata Motors (véhicules particuliers)", "domain": "tatamotors.com", "x": "NSE", "region": "India"},
+    "TMCV.NS": {"name": "Tata Motors (véhicules utilitaires)", "domain": "tatamotors.com", "x": "NSE", "region": "India"},
 }
 
 
@@ -1791,7 +1943,7 @@ NARRATIVE_DESC = {
     "Big Tech & Électronique": "Géants tech mondiaux et fabricants d'électronique grand public : les Mag 7 US (Apple, Microsoft, Alphabet, Amazon, Meta, NVIDIA, Tesla) + Big Tech historique (Oracle, IBM, Cisco, Intel, HPE) + électronique (Xiaomi).",
     "AI & Semi-conducteurs":  "Producteurs de puces et infra IA mondial : NVIDIA, AMD, Broadcom, TSMC (ADR + Taipei), ASML, SK Hynix, Samsung, Tokyo Electron, ARM, Super Micro, Shin-Etsu.",
     "Cloud & SaaS":           "Software enterprise et cloud : Microsoft, Oracle, Salesforce, ServiceNow, SAP, Adobe, Snowflake, IBM, Workday, Atlassian.",
-    "AI Software & Data":     "Pure-players IA et data platforms : Palantir, Snowflake, Datadog, Cloudflare, C3.ai, MongoDB, Confluent, Elastic — distinct du Cloud/SaaS legacy.",
+    "AI Software & Data":     "Pure-players IA et data platforms : Palantir, Snowflake, Datadog, Cloudflare, C3.ai, MongoDB, Elastic — distinct du Cloud/SaaS legacy.",
     "Logiciels & IT Services":"Éditeurs et ESN non-US : Dassault Systèmes, SAP, Capgemini, Sopra Steria, Hexagon, Nemetschek, Temenos, Infineon, Accenture, TCS, Infosys.",
     "Cybersécurité":          "Leaders cybersec cotés : Palo Alto, CrowdStrike, Cloudflare, Fortinet, Zscaler, Okta, SentinelOne, CyberArk.",
     "Banques":                "Grandes banques commerciales et d'investissement mondiales. La géographie est portée par l'axe Région : US (JPM, BAC, Wells, Citi, Goldman, Morgan Stanley), Europe (HSBC, BNP, Deutsche Bank, UBS, Santander, Barclays, ING), Asie (MUFG, SMFG, ICBC, CCB, HDFC, ICICI, SBI, DBS), Pacifique (CBA, Westpac, NAB, ANZ, Macquarie), Canada (RBC, TD, Scotiabank, BMO, CIBC) et Golfe (Al Rajhi, SNB, Emirates NBD).",
@@ -1808,7 +1960,9 @@ NARRATIVE_DESC = {
     "Lithium & Chimie":       "Lithium (Albemarle, SQM) + gaz industriels (Linde, Air Liquide) — play transition énergétique.",
     "Pharma mondial":         "Géants pharmaceutiques : Lilly, Novo Nordisk, J&J, Merck, Pfizer, AstraZeneca, Roche, Novartis, AbbVie, BMS, GSK, Sanofi, Takeda, Daiichi Sankyo.",
     "Biotech":                "Biotechs pures : Amgen, Gilead, Regeneron, Vertex, Moderna, BioNTech, Illumina, Biogen, Intuitive Surgical.",
-    "Luxe mondial":           "Leaders du luxe mondial : LVMH, Kering, Hermès, Richemont, L'Oréal, Burberry, Estée Lauder + Chow Tai Fook (Asie), Moutai (spiritueux premium Chine).",
+    "Luxe mondial":           "Maisons à rente de marque : LVMH, Hermès, Richemont, Kering, Ferrari, Moncler, Burberry, Swatch Group + le luxe accessible américain (Ralph Lauren, Tapestry, Capri). Critère : le prix tient à la marque et à la rareté, pas au coût de fabrication — d'où Ferrari, et pas L'Oréal.",
+    "Beauté & Cosmétiques":   "Cosmétiques, soins et parfums : L'Oréal, Estée Lauder, Beiersdorf (Nivea), Kao, Puig, Shiseido, Amorepacific, LG H&H, Kosé, Coty, Interparfums + distribution spécialisée (Ulta, e.l.f.). L'Oréal pèse à lui seul près des deux tiers du panier.",
+    "Mode & Habillement":     "Mode de grande diffusion : Inditex (Zara), Fast Retailing (Uniqlo), H&M, Next, Levi's, Gap, PVH (Calvin Klein), Li Ning + joaillerie de masse asiatique (Titan, Chow Tai Fook).",
     "Consommation défensive": "Mega caps consommation : P&G, Coca-Cola, PepsiCo, Walmart, Costco, Nestlé, Unilever, Colgate, Mondelēz, General Mills, Hindustan Unilever.",
     "Restauration & Fast Food":"Chaînes de restauration cotées : McDonald's, Starbucks, Chipotle, Restaurant Brands (Burger King), Yum!, Darden, Domino's, Wendy's, Dutch Bros.",
     "Tabac & Spiritueux":     "Defensive dividends : Philip Morris, Altria, BAT, Diageo, Pernod Ricard, Rémy Cointreau, Constellation Brands, AB InBev.",
@@ -1823,7 +1977,7 @@ NARRATIVE_DESC = {
     "Paris sportifs & Casinos":"Gaming et casinos cotés : DraftKings, Flutter, Evolution AB, MGM, Las Vegas Sands, Caesars, Galaxy Entertainment (Macau), Wynn Macau.",
     "Industriels":            "Industriels diversifiés : GE, Honeywell, Caterpillar, John Deere, Siemens, 3M, UPS, Union Pacific, Schneider, ABB, Hitachi.",
     "Robotique & Automation": "Robotique industrielle et warehouse : Rockwell, Symbotic, Keyence, FANUC, Yaskawa, Nidec, Kion. Thème IA→physique 2026.",
-    "Shipping & Maritime":    "Transport maritime conteneurs + vrac : ZIM, Maersk, Hapag-Lloyd, Mitsui OSK, Kawasaki Kisen, Evergreen + Golden Ocean, Star Bulk, FLEX LNG.",
+    "Shipping & Maritime":    "Transport maritime conteneurs + vrac : ZIM, Maersk, Hapag-Lloyd, Mitsui OSK, Kawasaki Kisen, Evergreen + CMB.TECH (ex-Golden Ocean), Star Bulk, FLEX LNG.",
     "Agriculture & Agroalim": "Commodities alimentaires & intrants : ADM, Bunge, Corteva, Mosaic, Nutrien — exposition cycle agricole mondial.",
     "Quantum Computing":      "Pure-players quantum cotés : IonQ, Rigetti, D-Wave, Quantum Computing Inc., Arqit. Thème spéculatif haute volatilité.",
     "REITs":                  "Immobilier coté (Real Estate Investment Trusts) : Realty Income, Prologis, American Tower, Equinix, Simon Property.",
@@ -1886,7 +2040,7 @@ NARRATIVES = {
             "c3.ai", " c3 ai", "confluent", "elastic nv", "elasticsearch",
             "data platform", "vector database", "rag ",
         ],
-        "tickers": ["PLTR", "SNOW", "DDOG", "NET", "MDB", "AI", "CFLT", "ESTC", "TEM", "PATH", "GTLB", "BIDU", "EXPN.L", "WKL.AS", "NICE", "WTC.AX", "GOOGL", "META", "REL.L"],
+        "tickers": ["PLTR", "SNOW", "DDOG", "NET", "MDB", "AI", "ESTC", "TEM", "PATH", "GTLB", "BIDU", "EXPN.L", "WKL.AS", "NICE", "WTC.AX", "GOOGL", "META", "REL.L"],
     },
     "Logiciels & IT Services": {
         "axis": "theme",
@@ -1903,7 +2057,7 @@ NARRATIVES = {
         "tickers": ["SAP.DE", "DSY.PA", "ACN", "CAP.PA", "SOP.PA",
                     "HEXA-B.ST", "NEM.DE", "TEMN.SW",
                     "TCS.NS", "INFY", "WIPRO.NS", "HCLTECH.NS", "TECHM.NS",
-                    "6702.T", "6701.T", "9613.T", "4684.T", "688111.SS", "600588.SS"],
+                    "6702.T", "6701.T", "4684.T", "688111.SS", "600588.SS"],
     },
     "Cybersécurité": {
         "axis": "theme",
@@ -2092,7 +2246,7 @@ NARRATIVES = {
             "gold price", "prix de l'or",
         ],
         # NCM.AX retire : delistee Nov 2023, rachetee par NEM (deja present).
-        "tickers": ["NEM", "GOLD", "AEM", "FNV", "WPM", "NST.AX", "0601.HK",
+        "tickers": ["NEM", "GOLD", "AEM", "FNV", "WPM", "NST.AX", "2899.HK",
                     "KGC", "EVN.AX", "GFI", "AU", "SBSW", "HMY"],
     },
     "Lithium & Chimie": {
@@ -2123,10 +2277,13 @@ NARRATIVES = {
         #   MDT (Medtronic), SYK (Stryker), BSX (Boston Scientific), EW (Edwards) — medtech leaders
         #   ZTS (Zoetis, animal health leader)
         "tickers": ["LLY", "NVO", "JNJ", "MRK", "PFE", "AZN.L",
-                    "ROG.SW", "NOVN.SW", "ABBV", "BMY", "GSK.L", "SAN.PA",
+                    "RO.SW", "NOVN.SW", "ABBV", "BMY", "GSK.L", "SAN.PA",
                     "MDT", "SYK", "BSX", "EW", "ZTS",
-                    "4502.T", "4568.T", "DHR", "TMO", "ABT", "ATLN.SW", "LONN.SW", "UCB.BR", "FME.DE", "CSL.AX", "SUNPHARMA.NS",
-                    "2269.HK", "2359.HK", "600276.SS", "4503.T", "4523.T", "PHG", "TEVA", "DRREDDY.NS", "CIPLA.NS", "GRF.MC", "BHC.TO", "1177.HK"],
+                    "4502.T", "4568.T", "DHR", "TMO", "ABT", "ALC.SW", "LONN.SW", "UCB.BR", "FME.DE", "CSL.AX", "SUNPHARMA.NS",
+                    "2269.HK", "2359.HK", "600276.SS", "4503.T", "4523.T", "PHG", "TEVA", "DRREDDY.NS", "CIPLA.NS", "GRF.MC", "BHC.TO", "1177.HK",
+                    # EssilorLuxottica, venu du Luxe le 10/09/2026 : verres correcteurs et
+                    # dispositifs optiques d'abord, montures de marque ensuite.
+                    "EL.PA"],
     },
     "Biotech": {
         "axis": "theme",
@@ -2143,6 +2300,20 @@ NARRATIVES = {
                     "ILMN", "BIIB", "ONC", "1801.HK", "ARGX.BR", "CRSP", "BEAM",
                     "068270.KS", "207940.KS", "4507.T", "BIOCON.NS"],
     },
+    # ── Luxe, beauté, mode : trois métiers, trois secteurs (10/09/2026) ──
+    # Un lecteur a relevé qu'Inditex, L'Oréal et Titan n'avaient rien à faire
+    # dans le luxe, et que Ferrari y manquait. Il avait raison : 42 % du poids de
+    # l'indice « luxe » venait de valeurs contestées, et une fois nettoyé le
+    # secteur passait de -9,9 % à -12,7 % sur 30 jours — la grande diffusion
+    # AMORTISSAIT la baisse du vrai luxe et masquait le signal.
+    #
+    # Le critère n'est PAS une marge : on l'a mesuré, il échoue dans les deux
+    # sens. L'Oréal a 74 % de marge brute, plus que LVMH (66 %) ; Ferrari n'en a
+    # que 52 % parce qu'une voiture contient de l'acier. La marge brute mesure le
+    # mix produit, pas la rente de marque. Le critère est le modèle économique :
+    # le prix tient à la marque et à la rareté, pas au coût de fabrication, et le
+    # produit ne se trouve pas en grande distribution. C'est un jugement — il est
+    # écrit ici et sur la page, pour qu'on puisse le contester.
     "Luxe mondial": {
         "axis": "theme",
         "icon": "fa-gem",
@@ -2152,13 +2323,48 @@ NARRATIVES = {
             "kering", "gucci", "yves saint laurent",
             "hermès", "hermes ", "birkin", "kelly bag",
             "richemont", "cartier", "van cleef",
-            "l'oréal", "loreal", "rouge",
-            "chow tai fook", "kweichow moutai", " moutai ",
+            "ferrari", "moncler", "burberry", "swatch group", "omega watch",
             "luxury sector", "luxe européen", "luxe asiatique",
         ],
-        "tickers": ["MC.PA", "KER.PA", "RMS.PA", "CFR.SW", "OR.PA", "BRBY.L", "EL",
-                    "1929.HK", "RL", "TPR", "CPRI", "PVH", "MC.SW", "MONC.MI", "ITX.MC", "EL.PA", "4911.T",
-                    "TITAN.NS", "090430.KS"],
+        # Ferrari reste AUSSI dans « Auto & EV » : double appartenance, comme
+        # Tesla (Big Tech + Auto) — elle fabrique des voitures, elle les vend
+        # comme Hermès vend des sacs.
+        "tickers": ["MC.PA", "RMS.PA", "CFR.SW", "KER.PA", "RACE", "MONC.MI",
+                    "BRBY.L", "UHR.SW", "RL", "TPR", "CPRI"],
+    },
+    "Beauté & Cosmétiques": {
+        "axis": "theme",
+        "icon": "fa-spray-can-sparkles",
+        "color": "#fb7185",
+        "keywords": [
+            "l'oréal", "loreal", "estée lauder", "estee lauder", "shiseido",
+            "beiersdorf", "nivea", "amorepacific", "coty inc", "puig",
+            "ulta beauty", "e.l.f. beauty", "cosmetics", "cosmétique",
+            "beauty sector", "skincare",
+        ],
+        # L'Oréal pèse près des deux tiers du panier : c'est la réalité de la
+        # beauté cotée, pas un défaut du panier. Le badge « Dominé par » le dit.
+        # LG H&H vient de Consommation défensive, où il était la seule marque de
+        # beauté parmi les lessives.
+        "tickers": ["OR.PA", "EL", "BEI.DE", "4452.T", "PUIG.MC", "4911.T",
+                    "090430.KS", "051900.KS", "4922.T", "COTY", "ITP.PA",
+                    "ULTA", "ELF"],
+    },
+    "Mode & Habillement": {
+        "axis": "theme",
+        "icon": "fa-shirt",
+        "color": "#e879f9",
+        "keywords": [
+            "inditex", "zara", "fast retailing", "uniqlo", "hennes & mauritz",
+            "h&m group", "levi strauss", "levi's", "gap inc", "old navy",
+            "calvin klein", "tommy hilfiger", "fast fashion", "prêt-à-porter",
+            "titan company", "tanishq", "chow tai fook",
+        ],
+        # Grande diffusion et joaillerie de masse. Titan (Tanishq) et Chow Tai
+        # Fook vendent de l'or au poids : 32 % de marge brute pour Chow Tai Fook,
+        # l'opposé d'une rente de marque.
+        "tickers": ["ITX.MC", "9983.T", "HM-B.ST", "NXT.L", "TITAN.NS",
+                    "1929.HK", "LEVI", "GAP", "2331.HK", "PVH"],
     },
     "Consommation défensive": {
         "axis": "theme",
@@ -2173,7 +2379,7 @@ NARRATIVES = {
         "tickers": ["PG", "KO", "PEP", "WMT", "COST", "NESN.SW", "UNA.AS",
                     "CL", "KMB", "MDLZ", "GIS", "HINDUNILVR.NS", "CVS", "ULVR.L", "AD.AS", "ITC.NS", "KOF", "FMX", "WOW.AX", "WES.AX",
                     "600887.SS", "2319.HK", "RKT.L", "HLN.L", "L.TO",
-                    "2503.T", "2502.T", "097950.KS", "051900.KS", "SHP.JO"],
+                    "2503.T", "2502.T", "097950.KS", "SHP.JO"],
     },
     "Restauration & Fast Food": {
         "axis": "theme",
@@ -2188,7 +2394,7 @@ NARRATIVES = {
             "quick service restaurant", "dutch bros",
         ],
         "tickers": ["MCD", "SBUX", "CMG", "QSR", "YUM", "DRI", "DPZ", "WEN", "BROS", "YUMC", "6862.HK",
-                    "7550.T", "3197.T", "JFC.PS", "JUBLFOOD.NS"],
+                    "7550.T", "3197.T", "JBFCY", "JUBLFOOD.NS"],
     },
     "Tabac & Spiritueux": {
         "axis": "theme",
@@ -2247,7 +2453,7 @@ NARRATIVES = {
         # 002594.SZ retire : doublon avec 1211.HK (BYD HK = primary listing).
         "tickers": ["TSLA", "NIO", "RIVN", "LCID", "F", "GM", "7203.T",
                     "VOW3.DE", "RACE", "MBG.DE", "P911.DE", "1211.HK",
-                    "STLA", "HMC", "XPEV", "LI", "005380.KS", "RNO.PA", "7267.T", "7201.T", "6902.T", "CON.DE", "MARUTI.NS", "TATAMOTORS.NS", "BAJAJ-AUTO.NS", "DTG.DE", "000270.KS", "VOLV-B.ST", "ASII.JK", "MG.TO"],
+                    "STLA", "HMC", "XPEV", "LI", "005380.KS", "RNO.PA", "7267.T", "7201.T", "6902.T", "CON.DE", "MARUTI.NS", "TMPV.NS", "TMCV.NS", "BAJAJ-AUTO.NS", "DTG.DE", "000270.KS", "VOLV-B.ST", "ASII.JK", "MG.TO"],
     },
     "Fintech & Paiements": {
         "axis": "theme",
@@ -2264,8 +2470,8 @@ NARRATIVES = {
         # DFS (Discover) retire : delistee May 2025, rachetee par COF (deja dans Banques US).
         # Ajouts : PYPL (PayPal) et XYZ (Block, ex-Square) — fintech US majeurs absents.
         "tickers": ["V", "MA", "AXP", "PYPL", "XYZ", "ADYEN.AS", "NU", "SOFI",
-                    "AFRM", "FI", "WISE.L", "TOST", "BAJFINANCE.NS", "LU", "FUTU",
-                    "7169.T", "377300.KS", "NEXI.MI", "EDEN.PA", "PAYTM.NS"],
+                    "AFRM", "FISV", "WISE.L", "TOST", "BAJFINANCE.NS", "LU", "FUTU",
+                    "3769.T", "377300.KS", "NEXI.MI", "EDEN.PA", "PAYTM.NS"],
     },
     "Télécoms": {
         "axis": "theme",
@@ -2277,8 +2483,8 @@ NARRATIVES = {
             "bt group", "telecom stock", "5g rollout",
             "bharti airtel", "china mobile", "américa móvil", "america movil",
         ],
-        "tickers": ["VZ", "T", "TMUS", "VOD.L", "DTE.DE", "ORAN", "NTT",
-                    "BT-A.L", "AMX", "BHARTIARTL.NS", "0941.HK", "9433.T", "9434.T", "TLS.AX", "Z74.SI", "ADVANC.BK", "EAND.AE", "BCE.TO", "017670.KS", "TEF", "ERIC-B.ST", "RCI-B.TO", "T.TO", "7010.SR", "MTN.JO"],
+        "tickers": ["VZ", "T", "TMUS", "VOD.L", "DTE.DE", "ORA.PA", "9432.T",
+                    "BT-A.L", "AMX", "BHARTIARTL.NS", "0941.HK", "9433.T", "9434.T", "TLS.AX", "Z74.SI", "ADVANC.BK", "BCE.TO", "017670.KS", "TEF.MC", "ERIC-B.ST", "RCI-B.TO", "T.TO", "7010.SR", "MTN.JO"],
     },
     "Média & Streaming": {
         "axis": "theme",
@@ -2335,7 +2541,7 @@ NARRATIVES = {
         ],
         # Ajouts industriels US majeurs absents : ETN (Eaton), EMR (Emerson), PH (Parker Hannifin), ITW.
         "tickers": ["GE", "HON", "CAT", "DE", "SIE.DE", "MMM", "UPS", "UNP", "ETN", "EMR", "PH", "ITW",
-                    "SU.PA", "ABBN.SW", "6501.T", "ROR.L", "RTO.L", "SIKA.SW", "KNEBV.HE", "CRH.L", "FER.MC", "8001.T", "8031.T", "LT.NS", "CNR.TO", "CP.TO", "WCN.TO",
+                    "SU.PA", "ABBN.SW", "6501.T", "ROR.L", "RTO.L", "SIKA.SW", "KNEBV.HE", "CRH", "FER.MC", "8001.T", "8031.T", "LT.NS", "CNR.TO", "CP.TO", "WCN.TO",
                     "1766.HK", "3808.HK", "601668.SS", "1157.HK", "6301.T", "SAND.ST", "ATCO-A.ST", "J36.SI",
                     "WEGE3.SA", "028260.KS", "267250.KS", "BXB.AX", "CX", "000333.SZ"],
     },
@@ -2363,7 +2569,7 @@ NARRATIVES = {
             "baltic dry index", "dry bulk", "lng carrier",
             "golden ocean", "star bulk", "flex lng",
         ],
-        "tickers": ["ZIM", "GOGL", "SBLK", "FLNG", "MAERSK-B.CO", "1919.HK",
+        "tickers": ["ZIM", "CMBT", "SBLK", "FLNG", "MAERSK-B.CO", "1919.HK",
                     "HLAG.DE", "9104.T", "9107.T", "2603.TW"],
     },
     "Agriculture & Agroalim": {
@@ -2376,8 +2582,8 @@ NARRATIVES = {
             "seed company", "crop prices", "wheat price", "soybean",
             "agri-food", "agroalimentaire", "agricultural stock",
         ],
-        "tickers": ["ADM", "BG", "CTVA", "MOS", "NTR", "JBSS3.SA", "TSN", "FMC",
-                    "CF", "BAYN.DE", "F34.SI", "0506.HK",
+        "tickers": ["ADM", "BG", "CTVA", "MOS", "NTR", "JBS", "TSN", "FMC",
+                    "CF", "BAYN.DE", "F34.SI", "1610.HK",
                     "2802.T", "2801.T", "ABF.L", "BRITANNIA.NS", "NESTLEIND.NS"],
     },
     "Quantum Computing": {
@@ -2404,7 +2610,7 @@ NARRATIVES = {
         ],
         # URW.AS retire : doublon avec URW.PA (Unibail-Rodamco-Westfield, Paris primary).
         # Ajouts US REITs majeurs absents : CCI (Crown Castle, towers), PSA (Public Storage), AVB (AvalonBay, residential).
-        "tickers": ["O", "PLD", "AMT", "CCI", "PSA", "AVB", "EQIX", "SPG", "N2IU.SI", "C31.SI", "DLR", "WELL", "VICI", "0823.HK",
+        "tickers": ["O", "PLD", "AMT", "CCI", "PSA", "AVB", "EQIX", "SPG", "N2IU.SI", "9CI.SI", "DLR", "WELL", "VICI", "0823.HK",
                     "VNA.DE", "URW.PA", "LEG.DE", "LAND.L", "SGRO.L", "BLND.L",
                     "8802.T", "8951.T", "GMG.AX", "A17U.SI"],
     },
@@ -2587,13 +2793,7 @@ def fetch_stocks(symbols, fx_rates=None):
                 except Exception:
                     pass
 
-                mcap_local = 0
-                try:
-                    fi = yf.Ticker(sym).fast_info
-                    mcap_local = float(getattr(fi, "market_cap", 0) or 0)
-                except Exception:
-                    pass
-                mcap_usd = (apply_fx(mcap_local, ccy, fx_rates, symbol=sym) or 0) if mcap_local else 0
+                mcap_usd = capitalisation_usd(yf.Ticker(sym), sym, last, ccy, fx_rates)
 
                 meta = STOCKS.get(sym, {})
                 domain = meta.get("domain", "")
@@ -2816,15 +3016,9 @@ def fetch_stocks(symbols, fx_rates=None):
         unique_domains.setdefault(dom, []).append(sym)
 
     if unique_domains:
-        print(f"[icons] inlining {len(unique_domains)} favicons…", file=sys.stderr)
-        def _fetch(dom_syms):
-            dom, syms = dom_syms
-            uri = inline_favicon(dom, syms[0])
-            return dom, uri
-        with ThreadPoolExecutor(max_workers=16) as ex:
-            for dom, uri in ex.map(_fetch, unique_domains.items()):
-                for sym in unique_domains[dom]:
-                    out[sym]["image"] = uri
+        repris, cherches, trouves = poser_logos(out, unique_domains, time.time() - _RUN_START)
+        print(f"[icons] {len(unique_domains)} logos : {repris} repris du relevé précédent, "
+              f"{trouves}/{cherches} cherchés sur le réseau", file=sys.stderr)
 
     return out
 
@@ -3797,6 +3991,7 @@ def main():
     # Snapshot of last successful cache → used to fill gaps for tickers that
     # neither yfinance, yahooquery nor Stooq could recover this run.
     prev_cache = load_previous_cache()
+    retenir_logos(prev_cache)
 
     if not NEWS_CACHE.exists():
         print(f"[error] {NEWS_CACHE} missing", file=sys.stderr)
@@ -3962,7 +4157,7 @@ def main():
 
     # Actions déclarées dans un secteur mais absentes du run (quote manquante,
     # filtre, etc.) — exposé pour le bouton "voir les actifs non pris en compte"
-    # côté badge de couverture (TradFi_Tracker.Rmd).
+    # sur le badge de couverture de TradFi_Tracker.Rmd.
     missing_stocks = [
         {"symbol": t, "name": STOCKS.get(t, {}).get("name", t)}
         for t in sorted(defined_in_narratives - covered)

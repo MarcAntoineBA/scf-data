@@ -32,7 +32,7 @@ Schema :
   ]
 }
 
-Scheduled: launchd every 6h (com.bassetti.tradfifund.plist).
+Scheduled: launchd every 6h (scf.tradfifund.plist).
 """
 # ── Global timeout safeguard (30 min) — auto-tué si bloqué sur un I/O réseau,
 #    libère le lock pour le prochain cycle launchd. Sans ça, un script bloqué
@@ -137,14 +137,21 @@ def reset_yfinance_cache():
 
 
 def load_previous_cache():
-    if not OUT_JSON.exists():
-        return {}
-    try:
-        with OUT_JSON.open("r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception as e:
-        print(f"[warn] could not load prev funda cache: {e}", file=sys.stderr)
-        return {}
+    """Le relevé précédent, lu dans le .json OU le .js : le plus complet des deux.
+
+    26/12/2026 : le .json avait été vidé la nuit, le .js remis en état ensuite. En ne
+    lisant que le .json, la reprise des sociétés manquantes et la garde d'écriture
+    comparaient à un fichier vide, et 65 sociétés ont disparu sans un mot."""
+    lus = []
+    for chemin in (OUT_JSON, OUT_JS):
+        try:
+            t = chemin.read_text(encoding="utf-8")
+            lus.append(json.loads(t[t.index("{"):t.rindex("}") + 1]))
+        except FileNotFoundError:
+            continue
+        except Exception as e:
+            print(f"[warn] could not load prev funda cache {chemin.name}: {e}", file=sys.stderr)
+    return max(lus, key=_titres_valorises) if lus else {}
 
 
 def load_tracker_data():
@@ -460,14 +467,8 @@ def fetch_stock_fundamentals(symbol, fx_rates, tracker_quotes=None, growth_cy_ma
         print(f"[warn] {symbol}: Ticker() failed: {e}", file=sys.stderr)
         return None
 
-    # Fallback to fast_info ONLY if tracker had no data for this ticker
-    mcap_local_fallback = 0
-    if not mcap_usd_from_tracker:
-        try:
-            fi = t.fast_info
-            mcap_local_fallback = _safe(getattr(fi, "market_cap", None), maximum=1e15) or 0
-        except Exception:
-            pass
+    # Pas de repli sur `fast_info.market_cap` (retiré le 29/12/2026) : selon la version de
+    # l'outil, Londres et Johannesburg y sont en pence ou en livres, en cents ou en rands.
 
     # fundamentals (expensive). Yahoo's quoteSummary endpoint rate-limits hard
     # under sustained concurrent load (HTTP 429), so we retry with backoff +
@@ -491,6 +492,18 @@ def fetch_stock_fundamentals(symbol, fx_rates, tracker_quotes=None, growth_cy_ma
         return None
 
     ccy = detect_currency(symbol)
+    # ⚠ DEVISE DES COMPTES ≠ DEVISE DE COTATION (07/10/2026). Yahoo publie le chiffre d'affaires,
+    # l'EBITDA, la dette, la trésorerie dans la devise de la SOCIÉTÉ (`financialCurrency`) ; le
+    # suffixe du symbole ne donne que celle de la COTATION. Un certificat américain (TSM, BABA, NVO)
+    # voyait son chiffre d'affaires en dollars de Taïwan, en yuans, en couronnes… étiqueté en
+    # dollars : TSMC affichait un prix / ventes de 0,57 (15 en vrai), Alibaba 0,26. Les montants des
+    # comptes sont convertis depuis `fccy`, et quand les deux devises diffèrent, les ratios que Yahoo
+    # mélange (prix / ventes, valeur d'entreprise, prix / actif net, par action) sont recalculés en
+    # dollars ou retirés — jamais publiés faux.
+    fccy = (info.get("financialCurrency") or ccy)
+    fccy = fccy.upper() if isinstance(fccy, str) and fccy not in ("GBp", "GBX", "ZAc", "ILA") else \
+        {"GBp": "GBP", "GBX": "GBP", "ZAc": "ZAR", "ILA": "ILS"}.get(fccy, ccy)
+    devises_mixtes = fccy != ccy
 
     # Hard caps reflect economically plausible ranges. Values beyond these are
     # almost always Yahoo data errors (e.g. WBD pe_fwd=1828 with mcap=68B
@@ -567,12 +580,12 @@ def fetch_stock_fundamentals(symbol, fx_rates, tracker_quotes=None, growth_cy_ma
     fcf = _safe(info.get("freeCashflow"))
     # FCF in info is in local currency → convert to USD before dividing
     # apply_fx returns None when FX is missing → treat fcf_usd as unknown (no fallback to raw local)
-    fcf_usd = apply_fx(fcf, ccy, fx_rates) if fcf is not None else None
-    # mcap source priority: tracker (already USD) > info.marketCap (local→USD) > fast_info fallback (local→USD)
+    fcf_usd = apply_fx(fcf, fccy, fx_rates) if fcf is not None else None
+    # mcap source priority: tracker (already USD) > info.marketCap (unité principale → USD)
     if mcap_usd_from_tracker:
         mcap_usd = mcap_usd_from_tracker
     else:
-        mcap_raw_local = _safe(info.get("marketCap")) or mcap_local_fallback
+        mcap_raw_local = _safe(info.get("marketCap"))
         mcap_usd = (apply_fx(mcap_raw_local, ccy, fx_rates) or 0) if mcap_raw_local else 0
     fcf_yield = None
     if fcf_usd is not None and mcap_usd and mcap_usd > 0:
@@ -630,12 +643,12 @@ def fetch_stock_fundamentals(symbol, fx_rates, tracker_quotes=None, growth_cy_ma
     debt_to_equity = _safe(info.get("debtToEquity"), maximum=2000)
     current_ratio  = _safe(info.get("currentRatio"), maximum=50)
     quick_ratio    = _safe(info.get("quickRatio"), maximum=50)
-    total_debt_usd = apply_fx(_safe(info.get("totalDebt"), maximum=1e15), ccy, fx_rates)
-    total_cash_usd = apply_fx(_safe(info.get("totalCash"), maximum=1e15), ccy, fx_rates)
+    total_debt_usd = apply_fx(_safe(info.get("totalDebt"), maximum=1e15), fccy, fx_rates)
+    total_cash_usd = apply_fx(_safe(info.get("totalCash"), maximum=1e15), fccy, fx_rates)
     net_debt_usd = None
     if total_debt_usd is not None and total_cash_usd is not None:
         net_debt_usd = total_debt_usd - total_cash_usd
-    ebitda_usd = apply_fx(_safe(info.get("ebitda"), maximum=1e15), ccy, fx_rates)
+    ebitda_usd = apply_fx(_safe(info.get("ebitda"), maximum=1e15), fccy, fx_rates)
     debt_ebitda = None
     if net_debt_usd is not None and ebitda_usd and ebitda_usd > 0:
         # Dette NETTE sur EBITDA. Le barème du concurrent prend la dette totale ;
@@ -666,8 +679,21 @@ def fetch_stock_fundamentals(symbol, fx_rates, tracker_quotes=None, growth_cy_ma
     employees = _safe(info.get("fullTimeEmployees"), maximum=5e6)
     book_value = _safe(info.get("bookValue"))
     rev_per_share = _safe(info.get("revenuePerShare"))
-    revenue_usd = apply_fx(_safe(info.get("totalRevenue"), maximum=1e15), ccy, fx_rates)
-    ocf_usd = apply_fx(_safe(info.get("operatingCashflow"), maximum=1e15), ccy, fx_rates)
+    revenue_usd = apply_fx(_safe(info.get("totalRevenue"), maximum=1e15), fccy, fx_rates)
+    ocf_usd = apply_fx(_safe(info.get("operatingCashflow"), maximum=1e15), fccy, fx_rates)
+    if devises_mixtes:
+        # Les ratios de Yahoo divisent une capitalisation en devise de cotation par des comptes en
+        # devise de la société : recalculés en dollars, ou retirés.
+        ps = (round(mcap_usd / revenue_usd, 4) if (mcap_usd and revenue_usd and revenue_usd > 0
+              and mcap_usd / revenue_usd <= 50) else None)
+        ev_usd = (mcap_usd + total_debt_usd - total_cash_usd
+                  if (mcap_usd and total_debt_usd is not None and total_cash_usd is not None) else None)
+        ev_rev = round(ev_usd / revenue_usd, 3) if (ev_usd and revenue_usd and revenue_usd > 0) else None
+        ev_ebitda = (round(ev_usd / ebitda_usd, 3) if (ev_usd and ebitda_usd and ebitda_usd > 0
+                     and ev_usd / ebitda_usd <= 200) else None)
+        pb = None                     # actif net par action en devise locale, cours par certificat : pas comparable
+        book_value = None
+        rev_per_share = None
 
     # PAS de %CAPEX ici. La tentation était d'écrire (OCF − FCF) / OCF : c'est
     # l'identité comptable, et c'est faux avec CES deux nombres-là. Mesuré le
@@ -700,7 +726,7 @@ def fetch_stock_fundamentals(symbol, fx_rates, tracker_quotes=None, growth_cy_ma
         "fcf_yield": fcf_yield,
         "beta": beta,
         "perf_1y": perf_1y,
-        "_mcap_source": "tracker" if mcap_usd_from_tracker else "info_or_fast_info",
+        "_mcap_source": "tracker" if mcap_usd_from_tracker else "info",
 
         # ── ajouts du 2026-08-27, même réponse réseau ──
         "sector_std": sector_std,
@@ -926,6 +952,36 @@ def aggregate_sector(stocks):
 
 
 # ─── Main ───────────────────────────────────────────────────────────────
+def _titres_valorises(payload):
+    """Sociétés portant une capitalisation : ce que la page montre vraiment."""
+    return sum(1 for s in (payload or {}).get("sectors") or []
+               for x in s.get("stocks") or [] if x.get("mcap_b"))
+
+
+def ecrire_si_sain(payload):
+    """Écrit les deux fichiers, sauf si le passage s'est effondré.
+
+    26/12/2026, 2 h : la bibliothèque Yahoo était cassée après un changement de Mac,
+    0 société sur 824 répondait, et ce script a remplacé 839 fiches par des zéros
+    sans rien refuser. Même garde que fetch_tradfi.py ; le fichier précédent reste en
+    place et sa date fait monter le bandeau de la page, ce qui est la vérité."""
+    from fetch_tradfi import _atomic_write_text, write_guard
+    ancien = _titres_valorises(load_previous_cache())
+    raison, garder = write_guard(_titres_valorises(payload), ancien)
+    if raison:
+        print(f"[garde] {raison} — " + ("fichier précédent conservé" if garder
+              else "écrit quand même, le précédent ne valait pas mieux"), file=sys.stderr)
+    if garder:
+        return False
+    _atomic_write_text(OUT_JSON, json.dumps(payload, ensure_ascii=False, indent=2))
+    print(f"[ok] wrote {OUT_JSON}")
+    # JS : lisible aussi en file://, où un fetch est bloqué
+    _atomic_write_text(OUT_JS, "window.__TRADFI_FUNDAMENTALS__=" +
+                       json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n")
+    print(f"[ok] wrote {OUT_JS}")
+    return True
+
+
 def main():
     # Single-instance lock + yfinance DB reset (defenses from launchd pattern)
     _lock = acquire_singleton_lock()
@@ -959,6 +1015,11 @@ def main():
     # FX rates (same pattern as fetch_tradfi)
     currencies = {detect_currency(s) for s in all_syms}
     print(f"[fx] fetching FX for {sorted(currencies)}")
+    # Les devises des COMPTES (financialCurrency) aussi : un certificat américain publie ses comptes en
+    # dollars de Taïwan, en yuans, en couronnes… — sans leur taux, ses montants tomberaient à vide.
+    currencies = set(currencies) | {"TWD", "CNY", "DKK", "EUR", "GBP", "JPY", "KRW", "INR", "BRL", "CHF", "SEK",
+                                    "NOK", "HKD", "AUD", "CAD", "MXN", "ZAR", "ILS", "SGD", "IDR", "CLP", "COP",
+                                    "PHP", "THB", "MYR", "TRY", "SAR", "AED", "PLN", "NZD", "ARS", "PEN"}
     fx_rates = fetch_fx_rates(currencies)
 
     # Fundamentals via ThreadPool (6 concurrent, slow but robust)
@@ -1084,6 +1145,14 @@ def main():
                         pe_fwd = _pick_forward_pe(pe_cur_v, pe_nxt_v, pe_ttm)
                         pb     = _sf((k or {}).get("priceToBook"), 100, positive=True)
                         ps     = _sf((s or {}).get("priceToSalesTrailing12Months"), 50, positive=True)
+                        # Devise des comptes ≠ devise de cotation (certificats américains) : le prix /
+                        # ventes de Yahoo mélange les deux — recalculé en dollars, ou retiré.
+                        fccy_v = (f or {}).get("financialCurrency") if isinstance(f, dict) else None
+                        if fccy_v and fccy_v.upper() != ccy:
+                            rev_v = apply_fx(_sf((f or {}).get("totalRevenue"), 1e15), fccy_v.upper(), fx_rates)
+                            ps = (round(mcap_usd / rev_v, 4) if (mcap_usd and rev_v and rev_v > 0
+                                  and mcap_usd / rev_v <= 50) else None)
+                            pb = None
                         dy     = _sf((s or {}).get("dividendYield"))
                         if dy is not None and dy < 1 and dy > 0:
                             # yahooquery gives fraction, we want %
@@ -1326,16 +1395,8 @@ def main():
         "sectors": sectors_out,
     }
 
-    # Write JSON
-    with OUT_JSON.open("w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
-    print(f"[ok] wrote {OUT_JSON}")
-
-    # Write JS (for CORS-safe loading in file:// context)
-    with OUT_JS.open("w", encoding="utf-8") as f:
-        f.write("window.__TRADFI_FUNDAMENTALS__=" +
-                json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n")
-    print(f"[ok] wrote {OUT_JS}")
+    if not ecrire_si_sain(payload):
+        sys.exit(3)
 
     # Summary
     print("\n[summary] top 10 sectors by mcap:")
