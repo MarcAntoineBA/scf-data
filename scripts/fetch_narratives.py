@@ -1325,13 +1325,19 @@ def _llama_lot(cles, period, span, start, timeout=45):
     import urllib.request as _u
     url = ("https://coins.llama.fi/chart/" + ",".join(cles) +
            "?period=" + period + "&span=" + str(span) + "&start=" + str(int(start)))
-    try:
-        req = _u.Request(url, headers={"User-Agent": "capital-antifragile/1.0"})
-        with _u.urlopen(req, timeout=timeout) as r:
-            data = json.loads(r.read().decode("utf-8"))
-    except Exception as e:
-        print(f"[warn] llama chart {len(cles)} cle(s) : {e}", file=sys.stderr)
-        return {}
+    data = None
+    for essai in (1, 2):          # 29/12/2026 : un seul échec passager coûtait cinq ans d'historique
+        try:
+            req = _u.Request(url, headers={"User-Agent": "capital-antifragile/1.0"})
+            with _u.urlopen(req, timeout=timeout) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            break
+        except Exception as e:
+            print(f"[warn] llama chart {len(cles)} cle(s), essai {essai} : {e}", file=sys.stderr)
+            if essai == 1 and getattr(e, "code", 0) != 400:
+                time.sleep(3)
+                continue
+            return {}
     out = {}
     for cle, obj in (data.get("coins") or {}).items():
         pts = [(int(x["timestamp"]), float(x["price"]))
@@ -1340,6 +1346,24 @@ def _llama_lot(cles, period, span, start, timeout=45):
         if pts:
             out[cle.split(":", 1)[-1]] = sorted(pts)
     return out
+
+
+def recoller_ancien(neuf, avant, maintenant, days=HIST_DAYS):
+    """La série neuve, précédée de l'ancienne partie déjà connue quand la source ne l'a pas rendue.
+
+    29/12/2026 : la requête hebdomadaire d'Aave a échoué une fois le 27/12 ; ses 92 points quotidiens
+    passaient le contrôle (« au moins 10 points ») et ont remplacé cinq ans d'histoire. Ici : si la série
+    neuve n'a RIEN de plus vieux que cent jours alors que la précédente (même identifiant, même source)
+    en avait plus de cent trente, on garde l'ancienne partie. Une série neuve qui a sa propre histoire
+    n'est jamais retouchée. Rend (série, True si recollée)."""
+    if not neuf or not avant or neuf[0][0] < maintenant - 100 * 86400:
+        return neuf, False
+    anc = [(int(a), float(b)) for a, b in avant if maintenant - days * 86400 <= a < neuf[0][0] - 43200]
+    if not anc or anc[0][0] > maintenant - 130 * 86400:
+        return neuf, False
+    if neuf[0][0] - anc[-1][0] > 21 * 86400:          # un trou au raccord : on ne relie pas deux morceaux
+        return neuf, False
+    return anc + list(neuf), True
 
 
 def fetch_token_histories(tokens_meta, days=HIST_DAYS):
@@ -2246,9 +2270,14 @@ def main():
                     prev_h = json.load(f)
                 h_filled = 0
                 h_perimees = 0
+                recolles = []
                 wanted_keys = set(needed_cg.keys()) | {"$" + s for s in needed_yf}
                 for k in wanted_keys:
                     if k in histories and len(histories[k]) >= 10:
+                        if not k.startswith("$"):
+                            histories[k], fait = recoller_ancien(histories[k], prev_h.get(k), time.time())
+                            if fait:
+                                recolles.append(k)
                         continue
                     ph = prev_h.get(k)
                     # ⚠ LE REPLI RESSUSCITAIT DES SÉRIES MORTES. Il acceptait
@@ -2265,6 +2294,8 @@ def main():
                             continue
                         histories[k] = [(int(a), float(b)) for a, b in ph]
                         h_filled += 1
+                if recolles:
+                    print(f"[info] ancienne partie recollee pour {len(recolles)} jeton(s) : " + ", ".join(recolles[:12]))
                 if h_filled:
                     print(f"[info] gap-filled {h_filled} histories from previous cache")
                 if h_perimees:
