@@ -50,7 +50,10 @@ DEST = os.path.join(HERE, "..", ".github", "workflows")
 # sécurité — si un second réveil était un jour honoré, il attendrait la fin du
 # premier (voir `concurrency`) et le retard s'accumulerait sans fin.
 #
-# Les cadences d'une heure et au-delà gardent un seul passage : le cron les honore.
+# Les cadences d'une heure et au-delà gardent un seul passage. Le cron ne les honore
+# PLUS (relevé du 29/12/2026 : 5 exécutions « 1h » par jour au lieu de 24, trous de
+# 9 à 15 h sur « 6h ») : la cadence 10min les réveille après chaque passage, quand
+# leur délai est écoulé — voir tools/reveil_lents.sh et REVEILLEUSE ci-dessous.
 #
 # ── LE RÉVEIL HORAIRE N'EST PLUS HONORÉ NON PLUS (relevé du 04/09/2026) ─────────
 # Sur les 19 dernières exécutions de « 10min » (1er → 4 septembre), l'écart réel
@@ -84,6 +87,12 @@ CADENCES = [
     ("daily", "37 4 * * *", "une fois par jour", 1, 0),
     ("weekly", "43 4 * * 1", "une fois par semaine", 1, 0),
 ]
+
+# La cadence qui réveille les lentes. UNE seule, pour ne jamais demander deux fois la
+# même exécution, et une cadence à relais : elle seule a le droit de déclencher.
+REVEILLEUSE = "10min"
+REVEIL = '''            bash tools/reveil_lents.sh || true
+'''
 
 # Pendant la migration, une cadence porte un déclencheur sur l'orchestrateur : GitHub
 # met parfois beaucoup plus que prévu à activer les plannings d'un dépôt neuf, et on a
@@ -208,7 +217,7 @@ jobs:
               echo "::warning::passage $p en échec — la boucle continue"
             fi
             echo "::endgroup::"
-          done
+{reveil}          done
 
           echo "$(( PASSAGES - ECHECS ))/$PASSAGES passage(s) menés à bien "\\
                "en $(( (SECONDS - DEBUT) / 60 )) min"
@@ -272,7 +281,8 @@ def main():
                                 verif=VERIF if cadence == CADENCE_VERIF else "",
                                 relais=RELAIS.format(cadence=cadence) if chaine else "",
                                 allumage=ALLUMAGE.format(cadence=cadence) if chaine else "",
-                                droit_relais=DROIT_RELAIS if chaine else "")
+                                droit_relais=DROIT_RELAIS if chaine else "",
+                                reveil=REVEIL if cadence == REVEILLEUSE else "")
         chemin = os.path.join(DEST, f"collect-{cadence}.yml")
         with open(chemin, "w", encoding="utf-8") as f:
             f.write(contenu)

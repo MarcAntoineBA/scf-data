@@ -118,6 +118,7 @@ jobs:
               echo "::warning::passage $p en échec — la boucle continue"
             fi
             echo "::endgroup::"
+            bash tools/reveil_lents.sh || true
           done
 
           echo "$(( PASSAGES - ECHECS ))/$PASSAGES passage(s) menés à bien "\
