@@ -98,6 +98,34 @@ def save(name, data):
 #    Endpoint: /fapi/v1/fundingRate
 #    Limite : 1000 entrées par appel, donc ~333 jours par appel
 # ─────────────────────────────────────────────────────────────────────────────
+def funding_archives(symbol, jusqua_ms):
+    """Archives mensuelles publiées par Binance (data.binance.vision), mois par mois.
+
+    29/12/2026 — sur les serveurs du cloud, Binance refuse l'accès direct et le repli OKX
+    ne remonte qu'à trois mois : 2 des 11 signaux du radar n'avaient plus d'écart
+    calculable et le site affichait un score à 9 signaux (57,4 au lieu de 55,6). Les
+    archives sont ouvertes partout ; un mois absent est sauté, jamais inventé."""
+    import csv, io, zipfile
+    out, a, m = [], 2019, 9
+    while True:
+        debut = datetime(a, m, 1, tzinfo=timezone.utc)
+        if debut.timestamp() * 1000 >= jusqua_ms:
+            return out
+        nom = f"{symbol}-fundingRate-{a:04d}-{m:02d}"
+        url = f"https://data.binance.vision/data/futures/um/monthly/fundingRate/{symbol}/{nom}.zip"
+        try:
+            z = zipfile.ZipFile(io.BytesIO(fetch(url, retries=2, sleep=1.0)))
+            for l in csv.DictReader(io.TextIOWrapper(z.open(z.namelist()[0]), "utf-8")):
+                out.append({"symbol": symbol, "fundingTime": int(l["calc_time"]),
+                            "fundingRate": l["last_funding_rate"]})
+        except HTTPError as e:
+            if e.code != 404:
+                print(f"    ! archive {nom} : {e}")
+        except Exception as e:
+            print(f"    ! archive {nom} : {e}")
+        a, m = (a + 1, 1) if m == 12 else (a, m + 1)
+
+
 def fetch_funding(symbol="BTCUSDT"):
     print(f"[FUNDING {symbol}] fetching from Binance Futures…")
     all_data = []
@@ -136,6 +164,13 @@ def fetch_funding(symbol="BTCUSDT"):
         if len(all_data) % 5000 == 0:
             d = datetime.fromtimestamp(last_t / 1000, tz=timezone.utc).date()
             print(f"    progress: {len(all_data)} entrées, jusqu'au {d}")
+    # L'histoire manque (repli OKX : trois mois) → les archives d'abord, le direct ensuite.
+    premier = min((r["fundingTime"] for r in all_data), default=end)
+    if premier > start + 200 * 86400 * 1000:
+        anciennes = funding_archives(symbol, premier)
+        fin_archives = max((r["fundingTime"] for r in anciennes), default=0)
+        print(f"    archives data.binance.vision : {len(anciennes)} entrées")
+        all_data = anciennes + [r for r in all_data if r["fundingTime"] > fin_archives]
     # dédup
     seen = set(); uniq = []
     for r in all_data:

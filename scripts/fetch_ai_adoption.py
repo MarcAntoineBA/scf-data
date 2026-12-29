@@ -10,10 +10,14 @@ matérialise le « mirage du ROI » du § 6.
 Sources (toutes vérifiées 2026-06-17, valeurs de repli = dernières valeurs réelles) :
 
   CODE AGENTIQUE (la pointe de la pyramide d'usage)
-   1. npm downloads API  → api.npmjs.org (no-auth, daily, historique 365 j)
+   1. npm downloads API  → api.npmjs.org (no-auth, daily, historique COMPLET
+        depuis la publication du paquet ; l'API plafonne a 18 mois par appel,
+        on enchaine les fenetres)
         @anthropic-ai/claude-code, @openai/codex, @google/gemini-cli,
         @github/copilot (CLI terminal), opencode-ai, @qwen-code/qwen-code
-   2. PyPI downloads     → pypistats.org  (aider-chat, open-interpreter)
+   2. PyPI downloads     → headline pypistats.org + historique complet via le
+        jeu de donnees public PyPI/ClickHouse (pypistats mure a 180 j)
+        (aider-chat, open-interpreter)
    3. GitHub stars       → api.github.com (snapshot + diff historique)
         anthropics/claude-code, google-gemini/gemini-cli, openai/codex,
         cline/cline, block/goose, Aider-AI/aider, QwenLM/qwen-code
@@ -61,8 +65,9 @@ import shutil
 import sys
 import time
 from collections import OrderedDict, defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 import requests
 
@@ -412,55 +417,323 @@ def post_json(url, body, timeout=40):
 
 
 # ════════════════════════════════════════════════════════════════════
-#  1. npm downloads (monthly buckets sur 1 an + headline last-month)
+#  Historique mensuel : nettoyage commun npm / PyPI
+# ════════════════════════════════════════════════════════════════════
+#
+# Deux défauts rendent la série journalière illisible une fois agrégée par mois :
+#
+#   · LES JOURS À ZÉRO. Le registre tombe quelques heures et la journée entière
+#     est comptée nulle (@anthropic-ai/claude-code : 03/06, 04/06, 3 jours en
+#     juillet, 2 en août 2026). Le mois est alors mécaniquement sous-compté, et
+#     le décrochage qu'on croit lire est une panne, pas un désamour.
+#
+#   · LES RAFALES. @openai/codex est passé de 0,9 M/jour à 46 M/jour du 30/04 au
+#     06/05/2026, puis est retombé à 0,85 M/jour le 07. Sept jours, 213 M de
+#     téléchargements : un miroir ou une ferme de CI qui se resynchronise, pas
+#     de l'adoption. Tracé brut, mai 2026 vaut 239 M et écrase visuellement les
+#     quatre autres années de toutes les autres courbes.
+#
+# On répare les deux par la même mesure — la médiane locale, insensible par
+# construction aux valeurs extrêmes — et on GARDE la série brute à côté, pour
+# que le lecteur voie exactement ce qui a été retiré et puisse le contester.
+
+HIST_FLOOR    = "2023-01-01"   # avant, aucun de ces outils n'existe
+SPIKE_FACTOR  = 5.0            # jour > 5 × la médiane locale = rafale
+SPIKE_HALFWIN = 14             # demi-fenêtre de la médiane locale (jours)
+
+
+def _median(xs):
+    s = sorted(xs)
+    n = len(s)
+    if not n:
+        return 0.0
+    return float(s[n // 2]) if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2.0
+
+
+def _fill_days(rows):
+    """Complète le calendrier entre le premier et le dernier jour observés.
+
+    ClickHouse ne stocke que les jours où il s'est passé quelque chose : un jour
+    absent doit devenir un 0 explicite, sinon le mois paraît complet alors qu'il
+    lui manque des jours.
+    """
+    if not rows:
+        return []
+    d = {k: v for k, v in rows}
+    a = datetime.strptime(min(d), "%Y-%m-%d").date()
+    b = datetime.strptime(max(d), "%Y-%m-%d").date()
+    out = []
+    while a <= b:
+        k = a.isoformat()
+        out.append((k, int(d.get(k, 0))))
+        a += timedelta(days=1)
+    return out
+
+
+def _days_in_month(ym):
+    y, m = int(ym[:4]), int(ym[5:7])
+    nxt = date(y + (m == 12), 1 if m == 12 else m + 1, 1)
+    return (nxt - date(y, m, 1)).days
+
+
+def monthly_from_daily(rows, scale=None):
+    """Série journalière → séries mensuelles BRUTE et CORRIGÉE + journal des retraits.
+
+    `scale` = {"from": "AAAA-MM-JJ", "factor": 0.47} applique un facteur à la série
+    CORRIGÉE seulement, à partir d'une date. Sert au double comptage d'emballage
+    (cf. npm_packaging) : la brute reste ce que l'API rend, la corrigée ramène
+    l'outil sur la même base de comptage que les autres.
+    """
+    rows = _fill_days(sorted(rows))
+    # on démarre au premier jour réellement téléchargé (avant, le paquet n'existe pas)
+    i0 = next((i for i, (_, v) in enumerate(rows) if v > 0), None)
+    if i0 is None:
+        return None
+    rows = rows[i0:]
+    # Le dernier jour n'est pas encore consolidé côté npm : il revient à 0 (ex.
+    # 2026-08-28 lu le 29). On le RETIRE au lieu de l'inventer — on ne répare
+    # qu'un trou entouré de données des deux côtés.
+    while rows and rows[-1][1] == 0:
+        rows.pop()
+    if not rows:
+        return None
+    vals = [v for _, v in rows]
+    n = len(vals)
+
+    adj, flags = [], []
+    for i, v in enumerate(vals):
+        win = [x for x in vals[max(0, i - SPIKE_HALFWIN):i + SPIKE_HALFWIN + 1] if x > 0]
+        med = _median(win)
+        if med <= 0:
+            adj.append(v); flags.append(None); continue
+        if v == 0:
+            adj.append(int(round(med))); flags.append("zero")
+        elif v > SPIKE_FACTOR * med:
+            adj.append(int(round(med))); flags.append("spike")
+        else:
+            adj.append(v); flags.append(None)
+
+    # journal : on regroupe les jours corrigés consécutifs de même nature
+    episodes, k = [], 0
+    while k < n:
+        if flags[k] is None:
+            k += 1; continue
+        j = k
+        while j + 1 < n and flags[j + 1] == flags[k]:
+            j += 1
+        episodes.append({
+            "kind": flags[k], "from": rows[k][0], "to": rows[j][0], "days": j - k + 1,
+            "raw": sum(vals[k:j + 1]), "adj": sum(adj[k:j + 1]),
+        })
+        k = j + 1
+
+    sc_from = (scale or {}).get("from")
+    sc_fac = float((scale or {}).get("factor", 1.0))
+    months = OrderedDict()
+    for (day, v), a in zip(rows, adj):
+        if sc_from and day >= sc_from:
+            a = int(round(a * sc_fac))
+        b = months.setdefault(day[:7], {"raw": 0, "adj": 0, "days": 0})
+        b["raw"] += v; b["adj"] += a; b["days"] += 1
+    out = []
+    for ym, b in months.items():
+        out.append({"m": ym, "raw": b["raw"], "adj": b["adj"],
+                    "partial": b["days"] < _days_in_month(ym)})
+    res = {"months": out, "episodes": episodes,
+           "first_day": rows[0][0], "last_day": rows[-1][0]}
+    if scale:
+        res["scale"] = dict(scale)
+    return res
+
+
+def _carry_history(prev_section, key, entry):
+    """Si l'historique n'a pas pu être récolté, on reconduit le dernier obtenu.
+
+    Sans ça, une panne d'un seul endpoint remplacerait trois ans de série par
+    une liste vide — le graphique se viderait sans qu'aucune erreur ne soit levée.
+    """
+    if entry.get("history_monthly"):
+        return entry
+    old = ((prev_section or {}).get(key) or {}).get("history_monthly")
+    if old:
+        entry["history_monthly"] = old
+        entry["history_stale"] = True
+    return entry
+
+
+# ════════════════════════════════════════════════════════════════════
+#  1. npm downloads (historique complet depuis publication + headline)
 # ════════════════════════════════════════════════════════════════════
 
-def fetch_npm(ok, failed):
+def npm_daily(pkg):
+    """Série journalière complète. L'API plafonne à 18 mois par appel : on enchaîne."""
+    seen, out = set(), []
+    start = datetime.strptime(HIST_FLOOR, "%Y-%m-%d").date()
+    today = datetime.now(timezone.utc).date()
+    while start <= today:
+        end = min(start + timedelta(days=540), today)
+        j = get_json(f"https://api.npmjs.org/downloads/range/{start}:{end}/{pkg}")
+        for d in j.get("downloads", []):
+            k = d["day"]
+            if k not in seen:
+                seen.add(k); out.append((k, int(d.get("downloads") or 0)))
+        start = end + timedelta(days=1)
+    return out
+
+
+PLAT_RE = re.compile(r"-(linux|linuxmusl|darwin|win32|windows|alpine|freebsd)[-\w.]*$")
+
+
+def npm_packaging(pkg, known_since=None):
+    """Ce paquet compte-t-il ses propres binaires ? (double comptage)
+
+    Un CLI en terminal, c'est une enveloppe JavaScript + un binaire par plateforme.
+    Presque tous publient le binaire sous un AUTRE nom de paquet
+    (`@anthropic-ai/claude-code-linux-x64`) : une installation = 1 téléchargement
+    du paquet suivi. `@openai/codex`, lui, publie ses binaires comme des VERSIONS
+    de lui-même (`0.149.1-linux-x64`, aliasées en `npm:@openai/codex@…`) : une
+    installation = 2 téléchargements, et la courbe paraît deux fois plus haute
+    que celles des cinq autres. Bascule datée au 10/02/2026 pour Codex.
+
+    On mesure la part réellement due à l'enveloppe sur les 7 derniers jours
+    (seul détail par version que npm expose) et on la reconduit en arrière
+    jusqu'à la date de bascule — c'est une HYPOTHÈSE, annoncée comme telle
+    sous le graphe.
+    """
+    q = quote(pkg, safe="")
+    j = get_json(f"https://api.npmjs.org/versions/{q}/last-week")
+    dl = j.get("downloads") or {}
+    tot = sum(dl.values())
+    if not tot:
+        return None
+    share = sum(n for k, n in dl.items() if not PLAT_RE.search(k)) / tot
+    if share > 0.90:
+        return None                      # binaires ailleurs : rien à corriger
+    since = known_since
+    if not since:
+        # packument complet = 13 Mo pour Codex : on ne le tire qu'UNE fois,
+        # la date de bascule étant un fait historique qui ne bouge plus.
+        reg = get_json(f"https://registry.npmjs.org/{q}", timeout=60)
+        times = {k: v for k, v in (reg.get("time") or {}).items()
+                 if k not in ("created", "modified")}
+        plat = sorted(v for k, v in times.items() if PLAT_RE.search(k))
+        if not plat:
+            return None
+        since = plat[0][:10]
+    return {"wrapper_share": round(share, 4), "since": since,
+            "measured_at": datetime.now(timezone.utc).strftime("%Y-%m-%d")}
+
+
+def fetch_npm(ok, failed, prev_npm=None):
     out = {}
     for scope_name, label, vendor in NPM_TOOLS:
+        entry = {"label": label, "vendor": vendor}
         try:
-            # headline : dernier mois glissant
+            # headline : dernier mois glissant (celui affiché dans le tableau)
             pt = get_json(f"https://api.npmjs.org/downloads/point/last-month/{scope_name}")
-            month = int(pt.get("downloads", 0))
-            # historique : 365 j -> buckets mensuels
-            rng = get_json(f"https://api.npmjs.org/downloads/range/last-year/{scope_name}")
-            buckets = OrderedDict()
-            for d in rng.get("downloads", []):
-                ym = d["day"][:7]
-                buckets[ym] = buckets.get(ym, 0) + int(d.get("downloads", 0))
-            history = [{"month": k, "downloads": v} for k, v in buckets.items()]
-            out[scope_name] = {"label": label, "vendor": vendor, "month": month, "history": history}
+            entry["month"] = int(pt.get("downloads", 0))
             ok.append(f"npm:{scope_name}")
         except Exception as e:
-            sys.stderr.write(f"[npm {scope_name}] {e}\n")
+            sys.stderr.write(f"[npm {scope_name}] point {e}\n")
             failed.append(f"npm:{scope_name}")
+            entry["month"] = ((prev_npm or {}).get(scope_name) or {}).get("month", 0)
+        pack = None
+        try:
+            known = ((prev_npm or {}).get(scope_name) or {}).get("packaging") or {}
+            pack = npm_packaging(scope_name, known.get("since"))
+            if pack:
+                ok.append(f"npm-pack:{scope_name}")
+        except Exception as e:
+            sys.stderr.write(f"[npm {scope_name}] packaging {e}\n")
+            failed.append(f"npm-pack:{scope_name}")
+            pack = ((prev_npm or {}).get(scope_name) or {}).get("packaging")
+        if pack:
+            entry["packaging"] = pack
+        try:
+            scale = {"from": pack["since"], "factor": pack["wrapper_share"]} if pack else None
+            h = monthly_from_daily(npm_daily(scope_name), scale=scale)
+            if h:
+                entry["history_monthly"] = h
+                # rétro-compat : l'ancienne clé `history` (12 derniers mois, brut)
+                entry["history"] = [{"month": m["m"], "downloads": m["raw"]}
+                                    for m in h["months"][-12:]]
+                ok.append(f"npm-hist:{scope_name}")
+        except Exception as e:
+            sys.stderr.write(f"[npm {scope_name}] history {e}\n")
+            failed.append(f"npm-hist:{scope_name}")
+        out[scope_name] = _carry_history(prev_npm, scope_name, entry)
     return out or None
 
 
 # ════════════════════════════════════════════════════════════════════
-#  2. PyPI downloads (pypistats — espacer les appels, rate-limit agressif)
+#  2. PyPI downloads (historique complet ClickHouse + headline pypistats)
 # ════════════════════════════════════════════════════════════════════
+#
+# pypistats.org mure à 180 jours : aider n'aurait que 6 points quand Claude Code
+# en a 19. Le jeu de données public PyPI hébergé par ClickHouse (le même que
+# clickpy.clickhouse.com) remonte, lui, au premier jour de chaque paquet —
+# aider-chat au 08/06/2023, open-interpreter au 14/07/2023.
 
-def fetch_pypi(ok, failed):
+CH_SQL = "https://sql-clickhouse.clickhouse.com/?user=demo"
+
+
+def pypi_daily(pkg):
+    q = ("SELECT toString(date), toUInt64(sum(count)) FROM pypi.pypi_downloads_per_day "
+         "WHERE project = {p:String} GROUP BY date ORDER BY date FORMAT TSV")
+    r = requests.post(CH_SQL, data=q.encode("utf-8"), params={"param_p": pkg},
+                      headers={"User-Agent": UA}, timeout=90)
+    r.raise_for_status()
+    rows = []
+    for line in r.text.splitlines():
+        if not line.strip():
+            continue
+        d, v = line.split("\t")
+        rows.append((d, int(v)))
+    if not rows:
+        raise RuntimeError("réponse ClickHouse vide")
+    return rows
+
+
+def fetch_pypi(ok, failed, prev_pypi=None):
     out = {}
     for i, (pkg, label) in enumerate(PYPI_TOOLS):
+        entry = {"label": label}
+        daily = None
+        try:
+            daily = pypi_daily(pkg)
+            h = monthly_from_daily(daily)
+            if h:
+                entry["history_monthly"] = h
+            ok.append(f"pypi-hist:{pkg}")
+        except Exception as e:
+            sys.stderr.write(f"[pypi {pkg}] history {e}\n")
+            failed.append(f"pypi-hist:{pkg}")
         try:
             if i:
                 time.sleep(8)  # espacement anti-429
             j = get_json(f"https://pypistats.org/api/packages/{pkg}/recent", timeout=30)
             data = j.get("data", {})
-            out[pkg] = {
-                "label": label,
-                "month": int(data.get("last_month", 0)),
-                "week": int(data.get("last_week", 0)),
-                "day": int(data.get("last_day", 0)),
-            }
+            entry["month"] = int(data.get("last_month", 0))
+            entry["week"]  = int(data.get("last_week", 0))
+            entry["day"]   = int(data.get("last_day", 0))
             ok.append(f"pypi:{pkg}")
         except Exception as e:
-            sys.stderr.write(f"[pypi {pkg}] {e}\n")
-            failed.append(f"pypi:{pkg}")
+            # pypistats rate-limite agressivement : on recalcule le headline sur
+            # la série ClickHouse plutôt que de republier une constante de juin.
+            sys.stderr.write(f"[pypi {pkg}] recent {e}\n")
+            old = (prev_pypi or {}).get(pkg) or {}
+            if daily:
+                entry["month"] = sum(v for _, v in daily[-30:])
+                entry["week"]  = sum(v for _, v in daily[-7:])
+                entry["day"]   = daily[-1][1]
+                entry["headline_source"] = "clickhouse"
+                ok.append(f"pypi:{pkg}")
+            else:
+                failed.append(f"pypi:{pkg}")
+                for k in ("month", "week", "day"):
+                    entry[k] = old.get(k, 0)
+        out[pkg] = _carry_history(prev_pypi, pkg, entry)
     return out or None
-
 
 # ════════════════════════════════════════════════════════════════════
 #  3. GitHub stars (snapshot ; l'historique est construit par diff)
@@ -1239,10 +1512,10 @@ def build_payload():
 
     # NB : on fusionne par clé (update) au lieu de remplacer, pour qu'un échec
     # partiel (un seul outil) conserve la valeur de repli des autres.
-    npm = fetch_npm(ok, failed)
+    npm = fetch_npm(ok, failed, (prev.get("agentic", {}) or {}).get("npm"))
     if npm:
         agentic["npm"].update(npm)
-    pypi = fetch_pypi(ok, failed)
+    pypi = fetch_pypi(ok, failed, (prev.get("agentic", {}) or {}).get("pypi"))
     if pypi:
         agentic["pypi"].update(pypi)
     gh = fetch_github(ok, failed)

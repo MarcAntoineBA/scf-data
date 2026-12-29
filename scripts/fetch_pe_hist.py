@@ -121,6 +121,16 @@ def fetch():
             prev_updated = prev_payload.get('updated')
         except Exception:
             pass
+    # 29/12/2026 — le cloud ne garde que le .js de ce cache : « reprendre la série
+    # précédente » n'y trouvait jamais rien, et le site servait un S&P 500 sans P/E.
+    if not isinstance(prev_payload, dict) and JS_FILE.exists():
+        try:
+            t = JS_FILE.read_text()
+            prev_payload = json.loads(t[t.index('{'):t.rindex('}') + 1])
+            prev_nvda_pe_hist = prev_payload.get('nvda_pe_hist')
+            prev_updated = prev_payload.get('updated')
+        except Exception:
+            prev_payload = None
 
     # Freshness based on the in-payload `updated` field (real yfinance fetch time),
     # NOT file mtime — the fast path below also writes the file, so mtime would

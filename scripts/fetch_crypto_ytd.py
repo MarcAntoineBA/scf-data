@@ -40,7 +40,13 @@ CACHE_JS = CACHE_DIR / "crypto_ytd_cache.js"
 CACHE_MAX_HOURS = 5
 
 CG_BASE = "https://api.coingecko.com/api/v3"
-BINANCE_BASE = "https://api.binance.com/api/v3/klines"
+# 29/12/2026 — api.binance.com refuse les serveurs du cloud (HTTP 451) : la collecte GitHub
+# tombait en entier sur Yahoo, dont la base est décalée d'un jour (BTC 88 732 $ au lieu de
+# 87 648 $) et confond des jetons (Sky : 0,014 $ au lieu de 0,082 $ à trois mois), et c'est
+# elle que le site servait. data-api.binance.vision est l'adresse que Binance publie pour
+# les seules données de marché : mêmes bougies, essayée quand la première refuse.
+BINANCE_BASES = ["https://api.binance.com/api/v3/klines",
+                 "https://data-api.binance.vision/api/v3/klines"]
 HEADERS = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"}
 N_COINS = 300      # profondeur du spectre de la carte (top 100 / 200 / 300)
 MIN_OK = 40        # seuil merge-preserve (run sain)
@@ -114,15 +120,21 @@ def binance_daily_series(symbol_usdt, start_ms):
 
     UN SEUL appel sert les deux bases (1er janvier et 3 mois) : le 1er janvier etant
     toujours anterieur a la fenetre de 3 mois, la meme serie les contient toutes deux."""
-    url = f"{BINANCE_BASE}?symbol={symbol_usdt}&interval=1d&startTime={start_ms}&limit=500"
-    try:
-        r = requests.get(url, headers=HEADERS, timeout=20)
-        if r.status_code != 200:
+    while BINANCE_BASES:
+        url = f"{BINANCE_BASES[0]}?symbol={symbol_usdt}&interval=1d&startTime={start_ms}&limit=500"
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=20)
+            if r.status_code in (403, 451) and len(BINANCE_BASES) > 1:
+                log(f"Binance refuse cette machine (HTTP {r.status_code}) → adresse suivante")
+                BINANCE_BASES.pop(0)
+                continue
+            if r.status_code != 200:
+                return []
+            d = r.json()
+            if isinstance(d, list) and d:
+                return [(int(k[0]), float(k[1])) for k in d]   # [openTime, open, high, low, close, ...]
+        except Exception:
             return []
-        d = r.json()
-        if isinstance(d, list) and d:
-            return [(int(k[0]), float(k[1])) for k in d]   # [openTime, open, high, low, close, ...]
-    except Exception:
         return []
     return []
 

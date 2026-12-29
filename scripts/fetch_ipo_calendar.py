@@ -301,7 +301,29 @@ def main():
             raw.append(data)
 
     events = normalize(raw)
-    events.extend(fetch_cn_ipos())
+    chinoises = fetch_cn_ipos()
+    # 29/12/2026 — UNE SOURCE MUETTE NE VIDE PAS SA MOITIÉ DU CALENDRIER. Le Nasdaq
+    # refuse les serveurs du cloud : la collecte GitHub ne publiait que les introductions
+    # chinoises (12 lignes au lieu de 24), et le site servait cette version-là.
+    debut = (datetime(today.year, today.month, 1) - timedelta(days=31)).strftime("%Y-%m-01")
+    for nom, lignes, marque in (("Nasdaq", events, "Nasdaq IPO calendar"), ("Chine", chinoises, "Eastmoney")):
+        if lignes:
+            continue
+        try:
+            avant = json.load(open(CACHE_FILE)).get("events") or []
+        except (OSError, ValueError):
+            avant = []
+        if not avant:        # le cloud ne conserve que le .js
+            try:
+                t = open(JS_CACHE, encoding="utf-8").read()
+                avant = json.loads(t[t.index("["):t.index("];") + 1])
+            except (OSError, ValueError):
+                avant = []
+        gardes = [e for e in avant if marque in (e.get("note") or "") and str(e.get("date")) >= debut]
+        if gardes:
+            sys.stderr.write(f"[IPO] {nom} muet : {len(gardes)} lignes du passage précédent gardées\n")
+            lignes.extend(gardes)
+    events = events + chinoises
     events.sort(key=lambda x: x["date"])
     sys.stderr.write(f"[IPO] {len(events)} events normalized\n")
 
