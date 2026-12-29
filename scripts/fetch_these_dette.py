@@ -412,11 +412,13 @@ def fetch_bis_tc(borrower, unit):
     url = f"{BIS_TC_URL}/Q..{borrower}.A.M.{unit}.A/all?format=csv"
     try:
         txt = http_get_text(url, timeout=120, max_retries=3)
+        rows = csv.DictReader(io.StringIO(txt))
     except Exception as e:                                       # noqa: BLE001
-        sys.stderr.write(f"[BIS {borrower}/{unit}] {e}\n")
-        return None
+        sys.stderr.write(f"[BIS {borrower}/{unit}] {e} — fichiers officiels complets\n")
+        from bri_fichiers import lignes
+        rows = lignes("WS_TC", f"Q..{borrower}.A.M.{unit}.A")
     out = {}
-    for row in csv.DictReader(io.StringIO(txt)):
+    for row in rows:
         c = row.get("BORROWERS_CTY")
         if c not in BIS_COUNTRIES:
             continue

@@ -567,9 +567,11 @@ _SOUS_UNITES = {"GBp": "GBP", "GBX": "GBP", "ZAc": "ZAR", "ZAC": "ZAR"}
 
 
 def devise_cotation(yahoo_symbol):
-    """La devise annoncée par Yahoo pour un titre de Londres ou Johannesburg, ou None."""
+    """La devise annoncée par Yahoo pour un titre de Londres, Johannesburg ou Singapour, ou None.
+    (29/12/2026 : Jardine Matheson cote à Singapour en DOLLARS AMÉRICAINS ; converti comme des
+    dollars de Singapour, il sortait à 47 $ au lieu de 61.)"""
     global _COTATION
-    if not yahoo_symbol or not (yahoo_symbol.endswith(".L") or yahoo_symbol.endswith(".JO")):
+    if not yahoo_symbol or not yahoo_symbol.endswith((".L", ".JO", ".SI")):
         return None
     if _COTATION is None:
         try:
@@ -815,7 +817,40 @@ def normalize_local_price(price_local, symbol):
     return price_local
 
 
-def capitalisation_usd(titre, symbol, cours_usd, currency, fx_rates):
+# Yahoo garde le nombre d'actions d'AVANT une division (constaté le 29/12/2026, bilan du 30/09 à
+# l'appui) : {titre: (nombre périmé, rapport)}. Sans effet dès que Yahoo publie le bon nombre.
+DIVISIONS_IGNOREES = {"LICI.NS": (6324997701, 2.0)}
+
+
+def actions_totales(symbols):
+    """{titre: nombre d'actions, TOUTES catégories} = capi ÷ cours, 80 titres par requête.
+
+    29/12/2026 : `fast_info.shares` ne compte que la catégorie cotée quand une société a des
+    actions ou des parts non cotées (Symbotic 131 M sur 606, Blackstone, Carvana, AST SpaceMobile…) :
+    Symbotic sortait à 4,3 Md$ au lieu de 20,1. Lot raté : titres absents, l'ancien calcul sert."""
+    out = {}
+    try:
+        from yfinance.data import YfData
+        lecteur = YfData()
+    except Exception as e:
+        print(f"[warn] actions totales indisponibles : {e}", file=sys.stderr)
+        return out
+    for i in range(0, len(symbols), 80):
+        try:
+            d = lecteur.get_raw_json("https://query1.finance.yahoo.com/v7/finance/quote",
+                                     params={"symbols": ",".join(symbols[i:i + 80])})
+            for q in d["quoteResponse"]["result"]:
+                capi, cours = q.get("marketCap"), q.get("regularMarketPrice")
+                if capi and cours:
+                    out[q["symbol"]] = capi / cours * (100 if q.get("currency") in ("GBp", "GBX", "ZAc", "ILA") else 1)
+        except Exception as e:
+            print(f"[warn] actions totales, lot {i // 80 + 1} : {type(e).__name__}", file=sys.stderr)
+        time.sleep(0.5)
+    print(f"[info] actions totales : {len(out)}/{len(symbols)} titres", file=sys.stderr)
+    return out
+
+
+def capitalisation_usd(titre, symbol, cours_usd, currency, fx_rates, total=None):
     """Capitalisation en dollars = nombre d'actions × cours déjà converti. 0 si inconnue.
 
     29/12/2026 : on convertissait `fast_info.market_cap`. yfinance 1.2 (Mac) le rend en
@@ -826,6 +861,13 @@ def capitalisation_usd(titre, symbol, cours_usd, currency, fx_rates):
         actions = float(getattr(titre.fast_info, "shares", 0) or 0)
     except Exception:
         actions = 0
+    perime = DIVISIONS_IGNOREES.get(symbol)
+    if perime and actions and abs(actions / perime[0] - 1) < 0.02:
+        actions *= perime[1]
+    # Les catégories non cotées comptent aussi. Au-delà de 5 fois la part cotée, c'est une
+    # anomalie de Yahoo (Lindt : bons de participation au prix de l'action), on ne suit pas.
+    elif total and actions > 0 and 1.02 * actions < total <= 5 * actions:
+        actions = total
     if actions > 0 and cours_usd:
         return actions * cours_usd
     # `info["marketCap"]` est toujours en unité principale (livres, rands) : pas de symbole
@@ -2754,6 +2796,7 @@ def fetch_stocks(symbols, fx_rates=None):
         return {}
 
     out = {}
+    totaux = actions_totales(symbols)
 
     # yf.download with 700+ symbols at once hits Yahoo's silent drop limit.
     # Chunk + process each chunk's DataFrame directly (no cross-chunk concat that
@@ -2808,7 +2851,7 @@ def fetch_stocks(symbols, fx_rates=None):
                 except Exception:
                     pass
 
-                mcap_usd = capitalisation_usd(yf.Ticker(sym), sym, last, ccy, fx_rates)
+                mcap_usd = capitalisation_usd(yf.Ticker(sym), sym, last, ccy, fx_rates, totaux.get(sym))
 
                 meta = STOCKS.get(sym, {})
                 domain = meta.get("domain", "")

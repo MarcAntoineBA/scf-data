@@ -625,10 +625,13 @@ def fetch_bis(meta_countries):
     start = f"{y}-{mth:02d}"
     t = http_get(f"https://stats.bis.org/api/v1/data/WS_CBPOL/M./all?format=csv"
                  f"&startPeriod={start}", timeout=90)
-    if t is None:
-        return None
+    if t is None:   # interface en panne (22/12/2026) : fichiers officiels complets de la BRI
+        from bri_fichiers import lignes
+        rows = lignes("WS_CBPOL", "M.", start)
+    else:
+        rows = csv.DictReader(io.StringIO(t))
     best = {}  # REF_AREA(a2) -> (month, value)
-    for row in csv.DictReader(io.StringIO(t)):
+    for row in rows:
         area, period, val = row.get("REF_AREA"), row.get("TIME_PERIOD"), row.get("OBS_VALUE")
         if not area or not period or val in (None, ""):
             continue

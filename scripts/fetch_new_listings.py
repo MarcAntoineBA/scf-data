@@ -110,12 +110,13 @@ IPO_WINDOW_DAYS = 365          # « nouvelle cotation » = premier échange < 12
 BANNER_DAYS = 45               # ce qui reste affiché dans le bandeau Accueil
 ALERT_FLOOR_USD_B = 5.0        # on ALERTE dès 5 Md$ pour une cotation récente
 ADD_FLOOR_FALLBACK_B = 15.0    # plancher d'AUTO-AJOUT si le top-100 live est illisible
-# Taille max d'un pool après ajout. Le runtime n'affiche que le Top 100 ; au-delà,
-# le pool est un simple VIVIER de candidats re-classés en live. On le garde large
-# car l'élagage se fait sur `mc0`, une photo de capi parfois ancienne : trop serrer
-# reviendrait à éjecter une société sur une valeur périmée. Coût d'un candidat
-# supplémentaire : une cotation dans un batch de 10 (négligeable).
-POOL_MAX = 150
+# Taille max d'un pool après ajout. La carte montre jusqu'au Top 300 (DEEP_N de
+# fetch_stock_bubble.py) ; au-delà, le pool est un VIVIER re-classé en direct.
+# ⚠ Resté à 150 après l'élargissement au Top 300 (10/08/2026) : le premier ajout dans
+# une zone jetait la moitié du vivier (Chine le 20/08, Europe et Inde le 30/10, États-Unis
+# le 12/12) et le « Top 300 » n'avait plus que 150 titres. Relevé le 29/12/2026.
+# Garde : scripts/test_actions_circulation.py (POOL_MAX > DEEP_N).
+POOL_MAX = 330
 VALIDATE_MAX_PER_ZONE = 45     # validations Yahoo par place et par run
 VALIDATE_MAX_SECONDS = 420     # garde-fou temps par place (7 min)
 META_BACKFILL_PER_RUN = 12     # fiches enrichies (secteur/domaine) par run
@@ -853,7 +854,9 @@ def validate(c, fx):
     # Actions en circulation : l'univers stocke `so` car le runtime calcule
     # mcap = so × prix live (aucun appel capi au runtime). Priorité à .info ;
     # à défaut on déduit so = capi_source / prix (exact par construction).
-    so = info.get("sharesOutstanding")
+    # `sharesOutstanding` ne compte que la catégorie COTÉE (SpaceX : 7,6 milliards
+    # d'actions sur 13,6) : le total de toutes les catégories passe devant.
+    so = max(info.get("impliedSharesOutstanding") or 0, info.get("sharesOutstanding") or 0)
     if not so and price_native:
         so = c["mcap_native"] / price_native
 
@@ -883,6 +886,16 @@ def write_universe(uni):
     tmp = UNIVERSE.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(uni, ensure_ascii=False, indent=1))
     os.replace(tmp, UNIVERSE)
+    # Copie dans les caches : c'est elle que la collecte cloud conserve d'un passage à
+    # l'autre et repose à côté des scripts. Sans elle, le cloud repartait à chaque fois de
+    # l'univers du 09/08/2026 : ni Anthropic, ni divisions d'actions (relevé le 29/12/2026).
+    try:
+        copie = OUT_JSON.with_name("stock_universe.json")
+        tmp = copie.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(uni, ensure_ascii=False, indent=1))
+        os.replace(tmp, copie)
+    except OSError as e:
+        log(f"copie de l'univers dans les caches impossible : {e}")
     log(f"univers mis à jour (backup : {bak.name})")
     return True
 
@@ -1171,11 +1184,21 @@ def main():
     if backfilled:
         log(f"  {backfilled} fiche(s) enrichie(s)")
 
-    if (added or removed or backfilled) and not dry:
+    # ── Nombre d'actions : divisions, émissions, autres catégories ──────────
+    # Écrit une fois à l'entrée puis jamais relu jusqu'au 29/12/2026 : KLA, CrowdStrike,
+    # Amphenol et Sandisk avaient disparu du Top 100 après leur division d'actions.
+    try:
+        from actions_circulation import rafraichir
+        actions = rafraichir(uni, fx, *yahoo_session(), log)
+    except Exception as e:
+        log(f"  actions : {type(e).__name__} {e} — nombres d'actions inchangés")
+        actions = 0
+
+    if (added or removed or backfilled or actions) and not dry:
         write_universe(uni)
-    elif (added or removed or backfilled) and dry:
+    elif (added or removed or backfilled or actions) and dry:
         log(f"[dry-run] {len(added)} ajout(s) / {len(removed)} retrait(s) / "
-            f"{backfilled} enrichissement(s) NON écrits")
+            f"{backfilled} enrichissement(s) / {actions} nombre(s) d'actions NON écrits")
 
     # ── Logos des nouveaux titres ───────────────────────────────────────────
     # Le client affiche « logo local ou RIEN » (les 404 de DuckDuckGo renvoient un
