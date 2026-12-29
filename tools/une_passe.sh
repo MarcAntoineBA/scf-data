@@ -75,6 +75,9 @@ fi
 for essai in 1 2 3 4 5 6 7 8; do
   git fetch -q origin main
   git reset -q origin/main
+  # L'index des dates est commun à toutes les cadences : on y repose NOS dates
+  # au-dessus de la version publiée à l'instant, au lieu de l'écraser.
+  python tools/fusion_index.py || echo "index non fusionné : publié tel quel"
   git add --pathspec-from-file=.publish_list --ignore-missing 2>/dev/null \
     || git add --pathspec-from-file=.publish_list
   if git diff --cached --quiet; then

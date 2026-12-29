@@ -1085,6 +1085,13 @@ def main():
     print(f"  index de fraîcheur : {datés} fichier(s) datés "
           f"({len(produits)} redaté(s) par ce passage)")
 
+    # Les fichiers que CE passage a le droit de redater. L'index est partagé par toutes
+    # les cadences : sans cette liste, publier le nôtre effaçait les dates posées
+    # entre-temps par les autres (voir tools/fusion_index.py).
+    with open(os.path.join(ROOT, ".index_miens"), "w") as f:
+        for nom in sorted(produits | set(small) | set(big)):
+            f.write(nom + "\n")
+
     # Le registre voyage avec les données : c'est lui qui rendra leur âge véritable
     # aux caches restitués au passage suivant, sur une machine qui n'a aucun moyen
     # de le deviner autrement.
