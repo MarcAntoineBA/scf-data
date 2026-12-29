@@ -314,6 +314,10 @@ def short_sector(s):
     return SECTOR_MAP.get((s or "").strip(), (s or "—").strip() or "—")
 
 
+# Nom propre jamais donné en caractères latins par la source chinoise : à compléter.
+NOM_NON_LATIN = re.compile(r"[\u0370-\u1fff\u2e80-\u9fff\uac00-\ud7af]")
+
+
 def clean_name(n, t):
     if not n:
         return t
@@ -1165,7 +1169,8 @@ def main():
         for r in blk.get("pool", []):
             if backfilled >= META_BACKFILL_PER_RUN:
                 break
-            if (r.get("s") not in (None, "", "—")) and r.get("d"):
+            etranger = bool(NOM_NON_LATIN.search(r.get("n") or ""))   # « 招商银行 », « C沈鼓 »
+            if (r.get("s") not in (None, "", "—")) and r.get("d") and not etranger:
                 continue
             info = yf_info(r["t"]) or {}
             sec = short_sector(info.get("sector"))
@@ -1176,6 +1181,10 @@ def main():
                 touched = True
             if dom and not r.get("d"):
                 r["d"] = dom
+                touched = True
+            nom = clean_name(info.get("longName") or "", r["t"])
+            if etranger and nom != r["t"] and not NOM_NON_LATIN.search(nom):
+                r["n"] = nom
                 touched = True
             if touched:
                 backfilled += 1
