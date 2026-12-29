@@ -209,6 +209,55 @@ def fetch_icons(ok, failed):
     return (out or None), partial
 
 
+# 29/12/2026 — LE FICHIER NE DOIT PAS GROSSIR SANS FIN. Le balayage s'interrompt chaque
+# jour (la source refuse les pages lointaines) ; il était donc FUSIONNÉ avec la veille, à
+# l'infini : 16 940 marchés, presque tous clos, pour 362 affichés. Le 30/10 il a passé
+# 1 Mo, seuil où le cloud le range en pièce jointe : l'adresse lue par les pages a répondu
+# 404 et toutes les icônes ont disparu, sans alerte. On ne garde de la veille que les
+# marchés AFFICHÉS, et on demande par leur numéro ceux qui manquent encore.
+AFFICHES_JSON = CACHE_DIR / "prediction_markets_cache_light.json"
+
+
+def marches_affiches():
+    """Numéros Polymarket présents sur la page. Vide si le fichier est illisible."""
+    vus = set()
+    def parcourt(o):
+        if isinstance(o, dict):
+            if str(o.get("id", "")).isdigit():
+                vus.add(str(o["id"]))
+            for v in o.values():
+                parcourt(v)
+        elif isinstance(o, list):
+            for v in o:
+                parcourt(v)
+    parcourt(_read_prev(AFFICHES_JSON))
+    return vus
+
+
+def fusionner_icones(balayage, veille, affiches):
+    """Balayage du jour + icônes de la veille, limitées aux marchés affichés. Sans la
+    liste des marchés affichés, on garde toute la veille (jamais du vide sur du bon)."""
+    garde = {k: v for k, v in veille.items() if not affiches or k in affiches}
+    garde.update(balayage or {})
+    return garde
+
+
+def completer_icones(icones, affiches):
+    """Demande par leur numéro les marchés affichés encore sans icône. Un échec ne coûte rien."""
+    manque = sorted(affiches - set(icones))
+    for i in range(0, len(manque), 40):
+        try:
+            for ev in get_json(f"{GAMMA}/events", params=[("id", k) for k in manque[i:i + 40]] + [("limit", 100)]):
+                icone = ev.get("icon") or ev.get("image")
+                if icone and str(ev.get("id")) in affiches:
+                    icones[str(ev["id"])] = icone
+        except Exception as e:
+            sys.stderr.write(f"[icons] complément : {e}\n")
+            break
+        time.sleep(0.3)
+    return icones
+
+
 # ════════════════════════════════════════════════════════════════════
 #  Écriture
 # ════════════════════════════════════════════════════════════════════
@@ -255,18 +304,12 @@ def main():
     icons, partial = fetch_icons(ok, failed)
     prev_icons = _read_prev(ICO_JSON)
     prev_map = {k: v for k, v in (prev_icons or {}).items() if k != "meta"}
-    if icons is None and prev_map:
-        sys.stderr.write("[GUARD icons] fetch KO — conserve le cache précédent\n")
-        icons = prev_map
-    elif icons is not None and partial and prev_map:
-        # Balayage interrompu : on FUSIONNE au lieu de remplacer. Les icônes
-        # fraîches gagnent, celles que le balayage n'a pas atteintes cette
-        # fois survivent. Sans ça, la couverture ne pouvait que régresser.
-        fusion = dict(prev_map)
-        fusion.update(icons)
-        sys.stderr.write(f"[GUARD icons] balayage partiel ({len(icons)}) fusionné "
-                         f"avec le cache ({len(prev_map)}) → {len(fusion)}\n")
-        icons = fusion
+    if icons is not None or prev_map:
+        affiches = marches_affiches()
+        n = len(icons or {})
+        icons = completer_icones(fusionner_icones(icons, prev_map, affiches), affiches)
+        sys.stderr.write(f"[icons] balayage {n}{' (interrompu)' if partial else ''} + veille → {len(icons)} ; "
+                         f"affichés sans icône : {len(affiches - set(icons))}/{len(affiches)}\n")
     if icons is not None:
         payload = dict(icons)
         ico_ok = [s for s in ok if s not in vol_ok]
