@@ -958,6 +958,37 @@ def _titres_valorises(payload):
                for x in s.get("stocks") or [] if x.get("mcap_b"))
 
 
+def _titres_relus(payload):
+    """Sociétés RELUES à la source pendant le passage (pas recopiées du précédent)."""
+    return len({x.get("symbol") for s in (payload or {}).get("sectors") or []
+                for x in s.get("stocks") or [] if not x.get("_stale_funda")})
+
+
+RELUS_MIN = 0.5          # en dessous, le passage n'a pas relu l'essentiel
+ANCIEN_VALABLE_H = 72    # au-delà, un relevé partiel vaut mieux que l'ancien
+
+
+def passage_sans_collecte(payload, ancien):
+    """Raison de garder le relevé précédent, ou None.
+
+    29/12/2026, 7 h 53 : Yahoo a refusé les 822 lectures d'un passage en ligne. Les 788
+    fiches ont été recopiées du passage d'avant, marquées « reprises », puis écrites à
+    l'heure du jour : le site a préféré ce fichier à celui du Mac, complet et relu deux
+    heures plus tôt, et la page a mis une alerte sur toutes les actions. Un passage qui
+    n'a rien relu ne se date pas : le précédent reste en place, avec sa vraie date."""
+    relus, avant = _titres_relus(payload), _titres_relus(ancien)
+    total = payload.get("n_tickers_total") or 0
+    if not _titres_valorises(ancien):
+        return None
+    if relus == 0:
+        return f"aucune des {total} sociétés relue"
+    age_h = (time.time() - (ancien.get("fetch_ts") or 0)) / 3600
+    if relus < RELUS_MIN * total and relus < avant and age_h < ANCIEN_VALABLE_H:
+        return (f"{relus} sociétés relues sur {total}, contre {avant} "
+                f"dans le relevé d'il y a {age_h:.0f} h")
+    return None
+
+
 def ecrire_si_sain(payload):
     """Écrit les deux fichiers, sauf si le passage s'est effondré.
 
@@ -966,7 +997,16 @@ def ecrire_si_sain(payload):
     sans rien refuser. Même garde que fetch_tradfi.py ; le fichier précédent reste en
     place et sa date fait monter le bandeau de la page, ce qui est la vérité."""
     from fetch_tradfi import _atomic_write_text, write_guard
-    ancien = _titres_valorises(load_previous_cache())
+    precedent = load_previous_cache()
+    vide = passage_sans_collecte(payload, precedent)
+    if vide:
+        print(f"[garde] {vide} — fichier précédent conservé, avec sa date", file=sys.stderr)
+        # Le collecteur d'historiques lit la version .json ; en ligne, seule la version .js
+        # est conservée d'un passage à l'autre. On la lui remet, telle quelle.
+        if not OUT_JSON.exists():
+            _atomic_write_text(OUT_JSON, json.dumps(precedent, ensure_ascii=False, indent=2))
+        return False
+    ancien = _titres_valorises(precedent)
     raison, garder = write_guard(_titres_valorises(payload), ancien)
     if raison:
         print(f"[garde] {raison} — " + ("fichier précédent conservé" if garder
