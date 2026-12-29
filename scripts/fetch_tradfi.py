@@ -369,6 +369,18 @@ MIN_COVERED_ABS = 50      # plancher absolu de tickers placés en secteur
 COLLAPSE_RATIO  = 0.50    # < 50% de la couverture du run précédent = effondrement
 
 
+REPRISE_MAX_J = 10
+
+
+def reprise_trop_vieille(depuis, aujourdhui=None):
+    """Vrai si un cours est repris du relevé précédent depuis plus de REPRISE_MAX_J jours."""
+    try:
+        d = datetime.strptime(depuis, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return False
+    return ((aujourdhui or datetime.now(timezone.utc).date()) - d).days > REPRISE_MAX_J
+
+
 def write_guard(n_covered, prev_covered):
     """Décide si le résultat d'un run peut écraser le cache sur disque.
 
@@ -1044,7 +1056,9 @@ STOCKS = {
     # ──── Media & Streaming ─────────────────────────────────────────
     "NFLX":   {"name": "Netflix",             "domain": "netflix.com",     "x": "NASDAQ", "region": "US"},
     "DIS":    {"name": "Walt Disney",         "domain": "thewaltdisneycompany.com","x": "NYSE", "region": "US"},
-    "WBD":    {"name": "Warner Bros Discovery","domain": "wbd.com",        "x": "NASDAQ", "region": "US"},
+    # WBD -> SKYD (29/12/2026) : Paramount a absorbé Warner Bros. Discovery le 06/10/2026 ; la société
+    # réunie s'appelle Skydance et cote à New York. WBD restait affiché à 30,95 $ depuis.
+    "SKYD":   {"name": "Skydance (Paramount + Warner)","domain": "skydance.com",   "x": "NYSE", "region": "US"},
     "CMCSA":  {"name": "Comcast",             "domain": "comcast.com",     "x": "NASDAQ", "region": "US"},
     "SPOT":   {"name": "Spotify",             "domain": "spotify.com",     "x": "NYSE", "region": "Europe"},
     # ──── Retail & E-commerce (non-Mag7) ────────────────────────────
@@ -1752,7 +1766,7 @@ STOCKS = {
     # Space Economy — ex-US
     "9348.T":    {"name":"ispace",               "domain":"ispace-inc.com",  "x":"Tokyo","region":"Japan"},
     "ETL.PA":    {"name":"Eutelsat Communications","domain":"eutelsat.com",  "x":"Paris","region":"Europe"},
-    "IRDM":      {"name":"Iridium Communications","domain":"iridium.com",    "x":"NASDAQ","region":"US"},
+    # IRDM retiré le 29/12/2026 : Iridium racheté par Rocket Lab (RKLB, déjà suivi) le 17/12/2026.
     # Défense & Aérospatial — Asie + Israel
     "012450.KS": {"name":"Hanwha Aerospace",     "domain":"hanwhaaerospace.com","x":"Seoul","region":"Korea_Taiwan"},
     "047810.KS": {"name":"Korea Aerospace Industries","domain":"koreaaero.com","x":"Seoul","region":"Korea_Taiwan"},
@@ -1850,7 +1864,8 @@ STOCKS = {
     # AI Software & Data — Japon
     "4751.T":    {"name":"CyberAgent",           "domain":"cyberagent.co.jp","x":"Tokyo","region":"Japan"},
     # ──── Métadonnées manquantes (étaient sans nom/favicon, région défaut US) ────
-    "AVB":  {"name":"AvalonBay Communities",  "domain":"avalonbay.com",     "x":"NYSE","region":"US"},
+    # AVB -> VMRK (29/12/2026) : AvalonBay et Equity Residential ont fusionné le 17/08/2026.
+    "VMRK": {"name":"Vivmark Residential",    "domain":"vivmark.com",       "x":"NYSE","region":"US"},
     "CCI":  {"name":"Crown Castle",           "domain":"crowncastle.com",   "x":"NYSE","region":"US"},
     "PSA":  {"name":"Public Storage",         "domain":"publicstorage.com", "x":"NYSE","region":"US"},
     "BSX":  {"name":"Boston Scientific",      "domain":"bostonscientific.com","x":"NYSE","region":"US"},
@@ -1863,7 +1878,7 @@ STOCKS = {
     "DLTR": {"name":"Dollar Tree",            "domain":"dollartree.com",    "x":"NASDAQ","region":"US"},
     "ROST": {"name":"Ross Stores",            "domain":"rossstores.com",    "x":"NASDAQ","region":"US"},
     "TJX":  {"name":"TJX Companies",          "domain":"tjx.com",           "x":"NYSE","region":"US"},
-    "EA":   {"name":"Electronic Arts",        "domain":"ea.com",            "x":"NASDAQ","region":"US"},
+    # EA retiré le 29/12/2026 : sorti de la Bourse le 04/08/2026 (rachat à 210 $ par action).
     "TTWO": {"name":"Take-Two Interactive",   "domain":"take2games.com",    "x":"NASDAQ","region":"US"},
     "RBLX": {"name":"Roblox",                 "domain":"roblox.com",        "x":"NYSE","region":"US"},
     "EMR":  {"name":"Emerson Electric",       "domain":"emerson.com",       "x":"NYSE","region":"US"},
@@ -2165,7 +2180,7 @@ NARRATIVES = {
             "evtol ", "commercial space",
         ],
         "tickers": ["SPCX", "RKLB", "LUNR", "ASTS", "PL", "BKSY",
-                    "IRDM", "ETL.PA", "9348.T"],
+                    "ETL.PA", "9348.T"],
     },
     "Pétrole & Gaz": {
         "axis": "theme",
@@ -2497,7 +2512,7 @@ NARRATIVES = {
         ],
         # 9999.HK retire : doublon avec NTES (NetEase ADR US, primary listing).
         # Ajouts gaming US : EA, TTWO (Take-Two), RBLX (Roblox).
-        "tickers": ["NFLX", "DIS", "WBD", "CMCSA", "SPOT", "6758.T", "0700.HK", "PUB.PA", "4661.T", "9626.HK", "3888.HK", "035420.KS", "035720.KS", "NTES", "EA", "TTWO", "RBLX", "7974.T", "7832.T", "9684.T",
+        "tickers": ["NFLX", "DIS", "SKYD", "CMCSA", "SPOT", "6758.T", "0700.HK", "PUB.PA", "4661.T", "9626.HK", "3888.HK", "035420.KS", "035720.KS", "NTES", "TTWO", "RBLX", "7974.T", "7832.T", "9684.T",
                     "ITV.L", "WPP.L", "ZEEL.NS", "INF.L", "PSON.L", "VIV.PA", "4751.T"],
     },
     "Voyages & Hôtellerie": {
@@ -2610,7 +2625,7 @@ NARRATIVES = {
         ],
         # URW.AS retire : doublon avec URW.PA (Unibail-Rodamco-Westfield, Paris primary).
         # Ajouts US REITs majeurs absents : CCI (Crown Castle, towers), PSA (Public Storage), AVB (AvalonBay, residential).
-        "tickers": ["O", "PLD", "AMT", "CCI", "PSA", "AVB", "EQIX", "SPG", "N2IU.SI", "9CI.SI", "DLR", "WELL", "VICI", "0823.HK",
+        "tickers": ["O", "PLD", "AMT", "CCI", "PSA", "VMRK", "EQIX", "SPG", "N2IU.SI", "9CI.SI", "DLR", "WELL", "VICI", "0823.HK",
                     "VNA.DE", "URW.PA", "LEG.DE", "LAND.L", "SGRO.L", "BLND.L",
                     "8802.T", "8951.T", "GMG.AX", "A17U.SI"],
     },
@@ -3635,6 +3650,7 @@ def narrative_stats(narr, cfg, scan, quotes):
             "perf_7d":  q.get("perf_7d"),
             "perf_30d": q.get("perf_30d"),
             "is_stock": True,
+            **({"repris_depuis": q["repris_depuis"]} if q.get("_stale") and q.get("repris_depuis") else {}),
         })
         total_mcap += q.get("mcap") or 0
         vol_sum    += q.get("volume_usd") or 0
@@ -4025,6 +4041,7 @@ def main():
                 if sym:
                     prev_quotes[sym] = t
     filled_stale = 0
+    a_remplacer = []
     for sym in all_syms:
         if sym in quotes:
             # Backfill mcap from prev cache if Stooq fallback couldn't get one
@@ -4034,8 +4051,16 @@ def main():
         prev = prev_quotes.get(sym)
         if not prev:
             continue
+        # Une reprise a une durée de vie. Sans elle, un titre retiré de la cote gardait son
+        # dernier cours pour toujours : EA depuis le 04/08/2026, AVB, WBD, IRDM (vu le 29/12/2026).
+        depuis = prev.get("repris_depuis") or (prev_cache.get("updated") or "")[:10]
+        if reprise_trop_vieille(depuis):
+            print(f"[À REMPLACER] {sym} ne répond plus depuis le {depuis} : retiré de la page",
+                  file=sys.stderr)
+            a_remplacer.append({"symbol": sym, "depuis": depuis})
+            continue
         # Copy prev quote, mark as stale so the UI can flag it if needed
-        quotes[sym] = {**prev, "_stale": True, "_source": prev.get("_source", "prev_cache")}
+        quotes[sym] = {**prev, "_stale": True, "repris_depuis": depuis, "_source": prev.get("_source", "prev_cache")}
         filled_stale += 1
     if filled_stale:
         print(f"[info] gap-filled {filled_stale} stocks from previous cache (marked _stale=true)")
@@ -4269,6 +4294,7 @@ def main():
             "total_stocks_defined": len(defined_in_narratives),
             "live_pct": coverage_pct,
             "stale_filled": filled_stale,
+            "a_remplacer": a_remplacer,
             "missing_stocks": missing_stocks,
         },
         "narratives": stats_list,
