@@ -1,1 +1,1 @@
-window.__MODE_TRADFI_LIVE__={"mode":"alpha","dist_pct":0.96,"price":740.0,"ma":733.0,"perf_30d":3.32,"ref_asset":"S&P 500","ma_label":"MA200","updated":"2026-12-28T23:39:55.457089+00:00"};
+window.__MODE_TRADFI_LIVE__={"mode":"alpha","dist_pct":0.49,"price":739.0,"ma":735.0,"perf_30d":1.74,"ref_asset":"S&P 500","ma_label":"MA200","updated":"2026-12-29T06:35:55.064852+00:00"};
