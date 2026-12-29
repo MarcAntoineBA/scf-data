@@ -299,15 +299,21 @@ SANS_PLIST = [
     # et le site servait ce qu'un passage manuel avait bien voulu écrire.
     # La capture doit précéder les fiches : la dépendance est déclarée dans
     # `run_jobs.py`.
+    # 29/12/2026 : ces trois-là sont LAISSÉS AU MAC (cadence None). Ils écrivaient ici dans
+    # `scripts/` faute de SCF_CACHE : jamais publiés (aucune pièce jointe, aucune date dans
+    # l'index), mais leur temps comptait dans les 75 minutes du passage 6h, au point de couper
+    # les hydrocarbures. Leur code du dépôt date de septembre (200 jetons, brûlages retranchés
+    # deux fois). Les remettre ici demande : scripts du Mac, leurs registres, et SCF_CACHE.
+    # Ils restent dans ce bloc parce que leurs noms servent aux redirections du site.
     dict(id="crypto.capture", script="fetch_crypto_capture.py", args=[],
-         schedule="toutes les 6 h", per_day=4.0, cadence="6h",
-         category="public",
+         schedule="toutes les 6 h", per_day=4.0, cadence=None,
+         category="locale",
          outputs=["crypto_capture_cache.js", "crypto_capture_cache.json",
                   "crypto_histoire_cache.js", "crypto_histoire_cache.json"],
          witness="crypto_capture_cache.json"),
     dict(id="crypto.fiches", script="fetch_crypto_fiches.py", args=[],
-         schedule="toutes les 6 h", per_day=4.0, cadence="6h",
-         category="public",
+         schedule="toutes les 6 h", per_day=4.0, cadence=None,
+         category="locale",
          outputs=["crypto_fiches.js"],
          witness="crypto_fiches.js"),
     # ⚠ CE JOB DOIT FIGURER ICI, SANS QUOI SON CACHE EST SERVI GELÉ AU VISITEUR.
@@ -320,7 +326,7 @@ SANS_PLIST = [
     # `crypto_fiches.js` avait 42 h pour une cadence de 6 h, et le calendrier de
     # déverrouillage y lit le cours et la capitalisation dont il tire ses parts.
     dict(id="crypto.vesting", script="fetch_crypto_vesting.py", args=[],
-         schedule="toutes les 6 h", per_day=4.0, cadence="6h", category="public",
+         schedule="toutes les 6 h", per_day=4.0, cadence=None, category="locale",
          outputs=["crypto_vesting_cache.js", "crypto_vesting_cache.json"],
          witness="crypto_vesting_cache.json"),
     dict(id="crypto.options", script="fetch_options_multi.py", args=[],
