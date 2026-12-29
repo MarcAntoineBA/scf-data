@@ -310,7 +310,7 @@ NARRATIVE_DESC = {
     "Prediction Markets":        "Marchés prédictifs : Gnosis, Azuro, Polymarket (off-token). Secteur limité par tokenisation.",
     "Stablecoins":               "Tokens gouvernance/issuer des stablecoins : Ethena, Sky, Maker, Frax, Circle (CRCL), PayPal.",
     "Exchange Tokens":           "Tokens utilitaires des CEX : BNB, OKB, CRO, LEO, BGB, KCS, HTX, Bitget, Gate.",
-    "Bitcoin Miners":            "Actions des mineurs Bitcoin cotés : MARA, RIOT, CLSK, HUT, BITF, CIFR, WULF, CORZ, APLD, IREN.",
+    "Bitcoin Miners":            "Actions des mineurs Bitcoin cotés : MARA, RIOT, CLSK, HUT, KEEL (ex-Bitfarms), CIFR, WULF, CORZ, APLD, IREN.",
     "Web3 Exchanges & Fintech":  "Actions des exchanges/fintech crypto-exposed : Coinbase, Robinhood, Block, PayPal, Circle, Galaxy.",
 }
 
@@ -325,7 +325,7 @@ CRYPTO_STOCKS = {
     "CLSK": {"name": "CleanSpark",               "domain": "cleanspark.com",       "exchange": "NASDAQ",
              "icon_url": "https://cleanspark.com/favicon.ico"},
     "HUT":  {"name": "Hut 8",                    "domain": "hut8.com",             "exchange": "NASDAQ"},
-    "BITF": {"name": "Bitfarms",                 "domain": "bitfarms.com",         "exchange": "NASDAQ"},
+    "KEEL": {"name": "Keel (ex-Bitfarms)",       "domain": "keelinfra.com",        "exchange": "NASDAQ"},   # BITF ne cote plus : renommée
     "CIFR": {"name": "Cipher Mining",            "domain": "ciphermining.com",     "exchange": "NASDAQ"},
     "WULF": {"name": "TeraWulf",                 "domain": "terawulf.com",         "exchange": "NASDAQ"},
     "CORZ": {"name": "Core Scientific",          "domain": "corescientific.com",   "exchange": "NASDAQ"},
@@ -779,14 +779,14 @@ NARRATIVES = {
         "color": "#f97316",
         "keywords": [
             "marathon digital", "mara holdings", "riot platforms",
-            "cleanspark", "clsk ", "hut 8", "bitfarms", "terawulf",
+            "cleanspark", "clsk ", "hut 8", "bitfarms", "keel infrastructure", "terawulf",
             "core scientific", "applied digital", "cipher mining",
             "iris energy", "iren ", "bitcoin mining", "bitcoin miners",
             "hash rate", "hashrate", "halving",
         ],
         "tokens": [],
         "stocks": [
-            "MARA", "RIOT", "CLSK", "HUT", "BITF", "CIFR",
+            "MARA", "RIOT", "CLSK", "HUT", "KEEL", "CIFR",
             "WULF", "CORZ", "APLD", "IREN",
         ],
     },
