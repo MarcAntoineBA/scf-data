@@ -23,6 +23,9 @@ import json, os, re, shutil, sys, time, unicodedata, urllib.parse
 from datetime import date, timedelta
 
 PLACES = {"AS", "PA", "DE", "MI", "MC", "CO", "ST", "HE", "OL", "BR", "LS", "L", "SW", "VI", "WA", "IR", "PR", "AT"}
+MAISON = {"Netherlands": "AS", "France": "PA", "Germany": "DE", "Switzerland": "SW", "United Kingdom": "L",
+          "Spain": "MC", "Italy": "MI", "Sweden": "ST", "Denmark": "CO", "Finland": "HE", "Norway": "OL",
+          "Belgium": "BR", "Portugal": "LS", "Austria": "VI", "Ireland": "IR", "Poland": "WA"}
 MEME_SOCIETE = 0.03     # écart de nombre total d'actions
 GAIN_MIN = 3.0          # argent échangé : ne changer que pour une place bien plus active
 RELECTURE_J = 90
@@ -123,6 +126,9 @@ def migrer(uni, fx, session, crumb, log, maxi=400):
             time.sleep(0.35)
             if len({suffixe(x) for x in syms}) >= 5:      # assez de places vues
                 break
+        # Hermès : la recherche ne rend que RMS.VI ; même racine, place du pays → RMS.PA
+        if r.get("pays") in MAISON:
+            syms |= {x.rsplit(".", 1)[0] + "." + MAISON[r["pays"]] for x in syms | {r["t"]}}
         trouves[r["t"]] = syms
         if rates >= 5:
             log("  places : source refusée, suite au prochain passage")
