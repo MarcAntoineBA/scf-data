@@ -1194,11 +1194,25 @@ def main():
         log(f"  actions : {type(e).__name__} {e} — nombres d'actions inchangés")
         actions = 0
 
-    if (added or removed or backfilled or actions) and not dry:
-        write_universe(uni)
-    elif (added or removed or backfilled or actions) and dry:
+    # ── Europe : chaque société sur sa place principale ─────────────────────
+    # 88 des 100 bulles d'Europe suivaient Vienne, Varsovie… (relevé le 29/12/2026).
+    places = {}
+    try:
+        from places_principales import migrer, reporter_logos
+        places = migrer(uni, fx, *yahoo_session(), log)
+    except Exception as e:
+        log(f"  places : {type(e).__name__} {e} — univers européen inchangé")
+
+    if (added or removed or backfilled or actions or places) and not dry:
+        if write_universe(uni) and places:
+            try:
+                reporter_logos(places, log=log)
+            except Exception as e:
+                log(f"  places : logos non reportés ({type(e).__name__} {e})")
+    elif (added or removed or backfilled or actions or places) and dry:
         log(f"[dry-run] {len(added)} ajout(s) / {len(removed)} retrait(s) / "
-            f"{backfilled} enrichissement(s) / {actions} nombre(s) d'actions NON écrits")
+            f"{backfilled} enrichissement(s) / {actions} nombre(s) d'actions / "
+            f"{len(places)} place(s) NON écrits")
 
     # ── Logos des nouveaux titres ───────────────────────────────────────────
     # Le client affiche « logo local ou RIEN » (les 404 de DuckDuckGo renvoient un

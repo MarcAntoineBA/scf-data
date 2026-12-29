@@ -247,6 +247,26 @@ def compute_changes(obj):
             "pc": round(ref_1d, 4), "c5": round(ref_5d, 4),
             "c1m": round(ref_1m, 4), "c3m": round(ref_3m, 4), "cy": round(ref_ytd, 4)}
 
+def combler_derniere_seance(obj):
+    """Remplit la derniere seance quand Yahoo en laisse la cloture VIDE.
+
+    Releve le 29/12/2026 : apres la cloture europeenne, la barre du jour (Paris, Zurich,
+    Madrid, Milan…) reste `null` jusqu'au lendemain. On affichait donc la variation de la
+    seance d'AVANT pour 44 des 100 bulles d'Europe, et le recalcul en direct partait
+    d'une veille decalee d'un jour. Yahoo joint le dernier cours a cote (`fulldayPrice`)
+    avec sa variation : on ne le prend que si, ramene a la veille, il retombe sur la
+    derniere cloture connue (0,3 % pres). Sinon la case reste vide."""
+    cl = obj.get("close") or []
+    if len(cl) < 2 or cl[-1] is not None or cl[-2] is None:
+        return obj
+    prix, pct = obj.get("fulldayPrice"), obj.get("fulldayChangePercent")
+    if not prix or prix <= 0 or pct is None or pct <= -100:
+        return obj
+    if abs(prix / (1 + pct / 100) / cl[-2] - 1) > 0.003:
+        return obj
+    return dict(obj, close=cl[:-1] + [prix])
+
+
 def fetch_spark(tickers, rng="ytd"):
     out = {}
     for i in range(0, len(tickers), 10):
@@ -259,7 +279,7 @@ def fetch_spark(tickers, rng="ytd"):
                 r = requests.get(url, headers=HEADERS, timeout=25)
                 if r.status_code == 200:
                     for s, obj in r.json().items():
-                        if obj: out[s] = obj
+                        if obj: out[s] = combler_derniere_seance(obj)
                     got = True
                     break
                 log(f"spark HTTP {r.status_code} (batch {batch[0]}+) retry {k+1}/3")
@@ -283,6 +303,7 @@ def fetch_history(tickers, rng="5y", interval="1d"):
                 if r.status_code == 200:
                     for s, obj in r.json().items():
                         if not obj: continue
+                        if interval == "1d": obj = combler_derniere_seance(obj)
                         ts = obj.get("timestamp") or []; cl = obj.get("close") or []
                         pts = [[t, round(float(c), 4)] for t, c in zip(ts, cl) if c is not None]
                         if pts: out[s] = pts
