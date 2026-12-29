@@ -130,6 +130,21 @@ def fetch_multpl_table(url, label):
     return dates, vals
 
 
+def ou_precedente(dates, vals, cle):
+    """29/12/2026 : multpl.com ne répond plus depuis le 24/11 ; la série VIDE remplaçait la bonne (le CAPE
+    avait disparu de la jauge de valorisation du rapport). Une collecte vide, ou amputée de plus de 10 %,
+    garde la série précédente : ses dates disent son âge, et le lecteur la refuse quand elle est trop vieille."""
+    try:
+        av = json.load(open(CACHE_JSON)).get(cle) or {}
+    except (OSError, ValueError):
+        av = {}
+    if len(av.get("pe") or []) * 0.9 > len(vals):
+        sys.stderr.write(f"  {cle} : source muette ou incomplète ({len(vals)} points), "
+                         f"série précédente gardée ({len(av['pe'])} points, jusqu'à {av['dates'][-1]})\n")
+        return av["dates"], av["pe"]
+    return dates, vals
+
+
 # ──────────────────────────────────────────────────────────
 # Compute PE history from ETF dividends (dividend-based method)
 #
@@ -419,6 +434,9 @@ def main():
             "can log it; previous cache preserved.\n"
         )
         sys.exit(2)
+
+    sp_dates, sp_pes = ou_precedente(sp_dates, sp_pes, "sp500_multpl")
+    cape_dates, cape_pes = ou_precedente(cape_dates, cape_pes, "sp500_cape")
 
     # Merge with previous good cache when this run lost ETFs to transient errors.
     # A DNS blip mid-loop (yfinance times out for half the list, recovers for the
