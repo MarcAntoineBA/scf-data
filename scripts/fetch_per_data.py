@@ -82,6 +82,10 @@ def fetch_pe_tradfi(slug):
         sys.stderr.write(f"[{slug}] error: {e}\n")
         return None
 
+SP500_PE_DATE = None      # date du point rendu par fetch_sp500_pe(), None si releve en direct
+SP500_PE_FRAIS_J = 7      # au-dela, la valeur est publiee AVEC sa date
+
+
 def fetch_sp500_pe():
     """P/E du S&P 500 — la REFERENCE de coloration de toute la page PER.
 
@@ -102,17 +106,21 @@ def fetch_sp500_pe():
       3. None — pour que l'absence se voie, au lieu d'un nombre plausible et faux.
     """
     # 1. Le cache historique fait foi : meme source, deja verifiee, deja fraiche.
-    for p in (CACHE_DIR / "pe_hist_cache.json",
-              Path(__file__).resolve().parent / "pe_hist_cache.json"):
-        try:
-            if p.exists():
-                pe = (json.loads(p.read_text()).get("sp500_pe_hist") or {}).get("pe") or []
-                if pe:
-                    v = float(pe[-1])
-                    if 5 < v < 100:
-                        return v
-        except Exception:
-            pass
+    # ⚠ UN SEUL fichier, celui de CACHE_DIR. Le second candidat, a cote du script,
+    # etait une copie du 29/04/2026 : quand la serie a disparu du vrai cache, il a
+    # rendu 30,68 (point du 28 avril) comme P/E du jour, du 24/11 au 29/12/2026.
+    global SP500_PE_DATE
+    SP500_PE_DATE = None
+    try:
+        h = json.loads((CACHE_DIR / "pe_hist_cache.json").read_text()).get("sp500_pe_hist") or {}
+        pe, dates = h.get("pe") or [], h.get("dates") or []
+        if pe and len(pe) == len(dates):
+            v = float(pe[-1])
+            if 5 < v < 100:
+                SP500_PE_DATE = dates[-1]
+                return v
+    except Exception:
+        pass
 
     # 2. Repli : scraping direct, l'element ACTUEL puis l'ancien.
     try:
@@ -321,12 +329,20 @@ def main():
     # sa date est une donnee perimee presentee comme fraiche, et celle-ci decide
     # de la couleur de chaque ligne du tableau.
     sp500_pe_repris = None
+    # Un point vieux de plus d'une semaine n'est pas « du jour » : il part avec sa date.
+    if sp500_pe is not None and SP500_PE_DATE:
+        try:
+            if (datetime.now() - datetime.strptime(SP500_PE_DATE, "%Y-%m-%d")).days > SP500_PE_FRAIS_J:
+                sp500_pe_repris = datetime.strptime(SP500_PE_DATE, "%Y-%m-%d").strftime("%d/%m/%Y")
+                sys.stderr.write("[PER] sp500_pe date du %s — publie avec sa date\n" % sp500_pe_repris)
+        except ValueError:
+            pass
     if sp500_pe is None and CACHE_FILE.exists():
         try:
             prev = json.load(open(CACHE_FILE, "r"))
             sp500_pe = prev.get("sp500_pe")
             if sp500_pe is not None:
-                sp500_pe_repris = prev.get("updated")
+                sp500_pe_repris = prev.get("sp500_pe_repris_du") or prev.get("updated")
                 sys.stderr.write("[PER] sp500_pe repris du passage du %s\n"
                                  % sp500_pe_repris)
         except Exception:

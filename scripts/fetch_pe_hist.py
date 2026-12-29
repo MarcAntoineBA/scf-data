@@ -294,6 +294,16 @@ def fetch():
             return None
 
     sp500 = fetch_sp500_pe_hist()
+    # JAMAIS DU VIDE PAR-DESSUS DU BON. Depuis le 24/11/2026 multpl.com refuse la
+    # connexion : la série n'était pas remise dans le nouveau cache, les 155 ans de
+    # P/E du S&P 500 ont disparu, et fetch_per_data.py a repêché un vieux fichier
+    # d'avril (30,68 publié cinq semaines à la place de 23,55). On reprend donc la
+    # dernière série connue ; son dernier point porte sa propre date.
+    if not sp500 and isinstance(prev_payload, dict):
+        sp500 = prev_payload.get('sp500_pe_hist')
+        if sp500 and sp500.get('dates'):
+            sys.stderr.write('[S&P 500 PE] source muette — série précédente reprise '
+                             f"(dernier point {sp500['dates'][-1]})\n")
     # `all_pe_hist` is the field name expected by Bulle_IA.html / Comparaison_PER.html
     # ⚠ `updated` est l'heure LOCALE de la machine, sans fuseau (Paris sur le Mac,
     # UTC sur un runner) ; `genere_le` porte le fuseau, et c'est elle que le bandeau

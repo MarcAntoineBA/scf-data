@@ -57,10 +57,28 @@ TOP_PORTS_SERIES = 200      # nb de ports avec série mensuelle précalculée
 DRY = "--dry-run" in sys.argv
 
 
+QUOTA_PAUSE_S = 65       # la source le dit elle-même : « Retry after 60 sec »
+QUOTA_MAX = 8            # pauses de quota tolérées sur TOUT le passage (≈ 9 min)
+_quota_pauses = 0
+
+
+def _est_quota(e):
+    return getattr(e, "code", None) == 429 or "'code': 429" in str(e) or "quota exceeded" in str(e)
+
+
 def _req(url, data=None, tries=4):
-    """GET (ou POST si data) JSON ArcGIS avec reprises."""
+    """GET (ou POST si data) JSON ArcGIS avec reprises.
+
+    Le quota (6 000 unités/minute) est COMMUN à tous les visiteurs de PortWatch :
+    il peut être dépassé avant notre première requête. Quatre essais en 14 s
+    échouaient donc tous dans la même minute, et la carte restait à la veille
+    (28 et 29/12/2026). Sur un refus de quota on attend la minute demandée, sans
+    consommer d'essai ; les autres pannes gardent les reprises courtes.
+    """
+    global _quota_pauses
     last = None
-    for i in range(tries):
+    i = 0
+    while i < tries:
         try:
             body = parse.urlencode(data).encode() if data else None
             rq = request.Request(url, data=body, headers={"User-Agent": UA, "Accept": "application/json"})
@@ -71,7 +89,13 @@ def _req(url, data=None, tries=4):
             return j
         except (URLError, HTTPError, RuntimeError, ValueError) as e:
             last = e
-            time.sleep(1.4 * (i + 1))
+            if _est_quota(e) and _quota_pauses < QUOTA_MAX:
+                _quota_pauses += 1
+                print(f"  quota de la source dépassé — pause {QUOTA_PAUSE_S} s ({_quota_pauses}/{QUOTA_MAX})", flush=True)
+                time.sleep(QUOTA_PAUSE_S)
+                continue
+            i += 1
+            time.sleep(1.4 * i)
     raise RuntimeError(f"échec requête après {tries} essais : {last}")
 
 
