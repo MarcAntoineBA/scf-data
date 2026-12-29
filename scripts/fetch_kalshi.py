@@ -423,6 +423,15 @@ def main():
           f"{n_expires} expirés — {entete['duree_s']} s")
     for l in lacunes:
         print(f"[kalshi] lacune : {l}")
+
+    # ── L'INSTANTANÉ QUE LIT LA PAGE ──────────────────────────────────────────────────────────
+    # Fabriqué ICI, avec la collecte dont il sort. Il l'était par un script du Mac, qui a
+    # disparu : la page a montré les prix du 22 octobre pendant deux mois.
+    try:
+        import build_kalshi_snapshot
+        build_kalshi_snapshot.main()
+    except Exception as e:                       # la collecte elle-même reste valable
+        print(f"[kalshi] instantané de la page NON refait : {type(e).__name__} {e}")
     return 0
 
 

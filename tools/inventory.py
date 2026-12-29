@@ -248,6 +248,15 @@ def outputs_of(script_name, witness):
 # silencieusement — le fichier ne connaît que ce que les plists racontent, et ces
 # collecteurs-là ne racontent rien à personne. Toute nouveauté vient donc ici.
 SANS_PLIST = [
+    # Kalshi (29/12/2026) : né dans le cloud, sans producteur sur le Mac. La page ne lit
+    # que `prediction_markets_kalshi.js`, seul des six sous 1 Mo : c'est le seul qui
+    # redescend sur le Mac, les autres vivent en pièces jointes.
+    dict(id="kalshi", script="fetch_kalshi.py", args=[],
+         schedule="toutes les 1 h", per_day=24.0, cadence="1h", category="public",
+         outputs=["kalshi_cache.js", "kalshi_cache.json", "kalshi_cache_light.json",
+                  "kalshi_rules.json", "kalshi_series.json",
+                  "prediction_markets_kalshi.js"],
+         witness="kalshi_cache.json"),
     # Atlas, vue « Cyberattaques & pannes » (17/11/2026). Deux cadences pour un même script :
     # l'historique toutes les 6 h (pages de statut, rançongiciels, crypto, fuites, failles, GPS),
     # l'instant toutes les 10 min (états des services, FAA, revendications des dernières 24 h).
