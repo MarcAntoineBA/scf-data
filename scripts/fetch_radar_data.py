@@ -331,39 +331,9 @@ def main():
     log("Top 100 US Stocks (Yahoo Finance)...")
     stock_data = fetch_stock_data()
 
-    # Ecosystem map live market caps
-    log("Ecosystem market caps (yfinance)...")
-    eco_mcap = {}
-    eco_tickers = {
-        "NVDA":"nvidia","MSFT":"azure","AAPL":"apple","GOOGL":"gcp","AMZN":"aws",
-        "META":"meta","TSLA":"tesla","BABA":"alibaba","0700.HK":"tencent",
-        "BIDU":"baidu","1810.HK":"xiaomi","ASML":"asml","000660.KS":"skhynix",
-        "005930.KS":"samsung","TSM":"tsmc","AMD":"amd","AVGO":"broadcom",
-        "INTC":"intel","ORCL":"oracle","9984.T":"softbank","CRWV":"coreweave",
-        "PLTR":"palantir","ARM":"arm","QCOM":"qualcomm","MRVL":"marvell","0981.HK":"smic",
-    }
-    # Currency conversion for non-USD tickers
-    fx_div = {"000660.KS":1380,"005930.KS":1380,"9984.T":155,"0700.HK":7.8,"1810.HK":7.8,"0981.HK":7.8}
-    try:
-        import yfinance as yf
-        for tk, nid in eco_tickers.items():
-            try:
-                t = yf.Ticker(tk)
-                mc = t.fast_info.get("marketCap", 0)
-                if mc and mc > 0:
-                    mc_usd = mc / fx_div.get(tk, 1)
-                    eco_mcap[nid] = round(mc_usd / 1e9)
-            except Exception:
-                pass
-        # Private companies (last known valuations)
-        for nid, val in {"openai":300,"anthropic":61,"xai":50,"bytedance":220,"huawei":80,
-                         "databricks":62,"scaleai":14,"hf":4.5,"cerebras":4,"groq":2.8,
-                         "cohere":5.5,"perplexity":9,"mistral":6,"deepseek":2}.items():
-            if nid not in eco_mcap:
-                eco_mcap[nid] = val
-        log(f"  Got {len(eco_mcap)} ecosystem mcaps")
-    except ImportError:
-        log("  yfinance not available — skipping ecosystem mcaps")
+    # Taille des acteurs de la carte IA : calculée par eco_capitalisations.py au rendu
+    # de Bulle IA (seule page qui la lit). Ici se trouvait une deuxième liste, avec
+    # des valorisations figées (Anthropic 61, Huawei 80…) : retirée le 29/12/2026.
 
     # Charge les valeurs du run précédent pour le MERGE (durcissement 2026-05-29).
     # Avant : un fetch échoué (429, blip réseau) -> global droppé -> cache amputé.
@@ -388,7 +358,6 @@ def main():
         "__STABLE_DATA__": stables, "__DEFI_TVL__": tvl,
         "__CMC_FNG_DATA__": fng_data, "__ALTSEASON_DATA__": altseason,
         "__BTC_HIST__": btc_hist, "__STOCK_DATA__": stock_data,
-        "__ECO_MCAP__": eco_mcap if eco_mcap else None,
     }
 
     def non_empty(d):
