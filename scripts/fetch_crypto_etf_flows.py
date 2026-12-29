@@ -421,6 +421,32 @@ def parse_table(html: str) -> dict:
     }
 
 
+# ─── Journée inachevée ────────────────────────────────────────────────
+# 29/12/2026 — Farside remplit la dernière ligne fonds par fonds, pendant la nuit. À 2 h,
+# IBIT et FBTC manquaient encore : la page et le rapport du matin affichaient « 2,1 M$ »
+# comme total du 28 décembre. Tant que des fonds habituels n'ont pas publié, la ligne est
+# mise À PART (`en_cours`) et n'entre ni dans le dernier jour, ni dans les cumuls.
+# Seule la DERNIÈRE ligne peut être inachevée : dès qu'une séance suivante existe, le jour
+# d'avant compte tel quel. Garde : scripts/test_etf_jour_inacheve.py.
+def separer_jour_inacheve(pack: dict) -> dict:
+    rows = pack.get("rows") or []
+    if len(rows) < 6:
+        return pack
+    derniere, avant = rows[-1], rows[-21:-1]
+    habituels = [t for t in pack.get("tickers") or derniere["flows"]
+                 if sum(1 for r in avant if r["flows"].get(t) is not None) >= 0.75 * len(avant)]
+    absents = [t for t in habituels if derniere["flows"].get(t) is None]
+    if not absents:
+        return pack
+    poids = {t: sum(abs(r["flows"].get(t) or 0) for r in avant) for t in habituels}
+    part = sum(poids[t] for t in absents) / (sum(poids.values()) or 1)
+    if len(absents) < 2 and part < 0.10:      # un petit fonds en retard ne retient pas la journée
+        return pack
+    return {**pack, "rows": rows[:-1],
+            "en_cours": {"date": derniere["date"], "flows": derniere["flows"], "total_provisoire": derniere["total"],
+                         "fonds_attendus": absents, "fonds_habituels": len(habituels)}}
+
+
 # ─── Fetcher principal ────────────────────────────────────────────────
 def fetch_one(asset_key: str, cfg: dict) -> dict:
     """Fetch Farside avec retry resilient (DNS/network/Cloudflare 5xx)."""
@@ -517,6 +543,10 @@ def main(force: bool = False) -> int:
             for t in prev_tk:
                 if t not in result.get("tickers", []):
                     result.setdefault("tickers", []).append(t)
+            result = separer_jour_inacheve(result)
+            if result.get("en_cours"):
+                print(f"[main] {key}: journée du {result['en_cours']['date']} inachevée, mise à part "
+                      f"(attendus : {', '.join(result['en_cours']['fonds_attendus'])})")
             # Merge fallback metadata (issuers + fees) si Farside n'a pas fourni
             fb = FALLBACK_META.get(key, {})
             if not result.get("issuers"):
