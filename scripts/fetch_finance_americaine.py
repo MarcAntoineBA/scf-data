@@ -401,8 +401,34 @@ def fetch_mag7():
     }
 
 
+def _cik_de_l_index():
+    """Secours : les numéros SEC déjà rangés dans l'index des comptes du site (sec_fundamentals_index.json).
+    29/12/2026 : la SEC refuse la table officielle (403) et la copie gardée n'avait pas suivi le changement de
+    Mac ; le graphe des marges des logiciels était vide depuis le 26/12."""
+    try:
+        soc = json.loads((CACHE_FILE.parent / "sec_fundamentals_index.json").read_text()).get("societes") or {}
+    except (OSError, ValueError):
+        return {}
+    return {t.upper(): str(x["cik"]).zfill(10) for t, x in soc.items() if isinstance(x, dict) and x.get("cik")}
+
+
+def marges_ou_precedentes(neuf):
+    """Une collecte muette ne vide pas le graphe : les marges du passage précédent restent, avec leur date."""
+    if neuf:
+        return neuf
+    try:
+        av = json.loads(CACHE_FILE.read_text())
+    except (OSError, ValueError):
+        return None
+    m = av.get("soft_margins")
+    if m:
+        m.setdefault("repris_du", str(av.get("updated") or "")[:10])
+        sys.stderr.write(f"[soft-margin] marges du {m['repris_du']} conservées\n")
+    return m
+
+
 def _ticker_cik_map():
-    """Table officielle SEC ticker->CIK (10 chiffres), avec fallback fichier."""
+    """Table officielle SEC ticker->CIK (10 chiffres), avec fallback fichier puis index du site."""
     url = "https://www.sec.gov/files/company_tickers.json"
     raw = RAW / "company_tickers.json"
     body = _sec_get(url)
@@ -411,11 +437,11 @@ def _ticker_cik_map():
     elif raw.exists():
         body = raw.read_text()
     if not body:
-        return {}
+        return _cik_de_l_index()
     try:
         d = json.loads(body)
     except Exception:
-        return {}
+        return _cik_de_l_index()
     out = {}
     for row in d.values():
         t = str(row.get("ticker", "")).upper()
@@ -770,7 +796,7 @@ def main():
 
     # ════════ Marge nette agrégée des éditeurs de logiciels (SEC) ════════
     sys.stderr.write("[fa] SEC EDGAR — marges logiciels…\n")
-    soft_margins = fetch_software_margins()
+    soft_margins = marges_ou_precedentes(fetch_software_margins())
     if soft_margins:
         add_meta("Marge nette des éditeurs de logiciels (secteur)", "SEC EDGAR (XBRL)",
                  "https://www.sec.gov/edgar/search/",
