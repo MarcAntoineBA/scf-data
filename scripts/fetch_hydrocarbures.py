@@ -74,6 +74,7 @@ TROUS ASSUMÉS (surfacés dans l'UI, jamais comblés par une estimation maison)
 Sortie : hydro_cache.json + hydro_cache.js (window.__HYDRO__)
 """
 import csv
+import gzip
 import io
 import json
 import os
@@ -1176,6 +1177,20 @@ def gie_key():
 GIE_KEY = gie_key()
 
 
+# 29/12/2026 : douze pays sans terminal GNL (et deux agrégats que l'API ne sert pas) étaient
+# redemandés depuis 2011 à chaque passage, 32 requêtes chacun, dix minutes pour rien. Un pays
+# dont TOUTES les fenêtres ont répondu « aucune ligne » n'est redemandé qu'au bout de 30 jours.
+GIE_MUETTES = []
+GIE_VIDE_JOURS = 30
+
+
+def gie_vide_recent(store):
+    try:
+        return time.time() - os.path.getmtime(store + ".vide") < GIE_VIDE_JOURS * 86400
+    except OSError:
+        return False
+
+
 def gie_fetch_window(host, country, frm, to):
     """Une fenêtre de jours gaziers. La clé passe par l'en-tête `x-key`.
     ⚠ L'API renvoie du non-JSON (HTML de rate-limit) si on tape trop vite →
@@ -1183,7 +1198,10 @@ def gie_fetch_window(host, country, frm, to):
     url = (f"https://{host}.gie.eu/api?country={urllib.parse.quote(country)}"
            f"&from={frm}&to={to}&size=300")
     d = http_json(url, timeout=60, tries=3, headers={"x-key": GIE_KEY})
-    return (d or {}).get("data") or []
+    if not isinstance(d, dict) or not isinstance(d.get("data"), list):
+        GIE_MUETTES.append((host, country, frm))      # pas de réponse valable : ne prouve rien
+        return []
+    return d["data"]
 
 
 def gie_series(host, country, fields, start="2011-01-01"):
@@ -1198,6 +1216,9 @@ def gie_series(host, country, fields, start="2011-01-01"):
                 hist = json.load(f)
         except Exception:
             hist = {}
+    if not hist and gie_vide_recent(store):
+        return {}
+    muettes = len(GIE_MUETTES)
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     frm = max(hist) if hist else start
     # Fenêtres d'un an : l'API plafonne à 300 lignes par réponse.
@@ -1233,6 +1254,9 @@ def gie_series(host, country, fields, start="2011-01-01"):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(hist, f, separators=(",", ":"))
         os.replace(tmp, store)
+    elif len(GIE_MUETTES) == muettes:
+        with open(store + ".vide", "w", encoding="utf-8") as f:
+            f.write(today)
     return hist
 
 
@@ -1265,6 +1289,87 @@ def _daily_pack(hist, fields, days_index, series_only=None):
     return out
 
 
+# 29/12/2026 : le cloud repart d'une machine vide à chaque passage ; il redemandait quinze ans
+# d'historique gazier (1 400 requêtes) et dépassait ses 75 minutes presque à chaque fois depuis
+# la mi-octobre, sans rien livrer. L'historique voyage désormais dans UN fichier, que la
+# collecte rend et reprend ; la « graine », à côté du script, sert au premier passage.
+GIE_ETAT = os.path.join(CACHE_DIR, "hydro_gie_etat.json")
+GIE_GRAINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hydro_gie_graine.json.gz")
+
+
+def gie_etat():
+    """Tout l'historique de travail, une liste par mesure, un rang par jour depuis `d0`."""
+    series, vides = {}, {}
+    for n in sorted(os.listdir(WORK_DIR)) if os.path.isdir(WORK_DIR) else []:
+        m = re.match(r"gie_(agsi|alsi)_(\w+)\.json(\.vide)?$", n)
+        if not m:
+            continue
+        cle, chemin = f"{m.group(1)}_{m.group(2)}", os.path.join(WORK_DIR, n)
+        if m.group(3):
+            vides[cle] = int(os.path.getmtime(chemin))
+            continue
+        with open(chemin, encoding="utf-8") as f:
+            h = json.load(f)
+        if not h:
+            continue
+        d0 = min(h)
+        o0 = datetime.strptime(d0, "%Y-%m-%d").toordinal()
+        rang = {d: datetime.strptime(d, "%Y-%m-%d").toordinal() - o0 for d in h}
+        champs = {}
+        for d, rec in h.items():
+            for k, v in rec.items():
+                champs.setdefault(k, [None] * (max(rang.values()) + 1))[rang[d]] = v
+        series[cle] = {"d0": d0, "champs": champs}
+    return {"maj": datetime.now(timezone.utc).isoformat(timespec="seconds"), "series": series, "vides": vides}
+
+
+def gie_reprend(etat):
+    """Recrée les fichiers de travail absents ; ceux qui sont là ont raison."""
+    os.makedirs(WORK_DIR, exist_ok=True)
+    n = 0
+    for cle, s in (etat.get("series") or {}).items():
+        chemin = os.path.join(WORK_DIR, f"gie_{cle}.json")
+        if os.path.exists(chemin):
+            continue
+        o0, h = datetime.strptime(s["d0"], "%Y-%m-%d").toordinal(), {}
+        for k, vs in s["champs"].items():
+            for i, v in enumerate(vs):
+                if v is not None:
+                    h.setdefault(i, {})[k] = v
+        h = {datetime.fromordinal(o0 + i).strftime("%Y-%m-%d"): h[i] for i in sorted(h)}
+        with open(chemin, "w", encoding="utf-8") as f:
+            json.dump(h, f, separators=(",", ":"))
+        n += 1
+    for cle, quand in (etat.get("vides") or {}).items():
+        chemin = os.path.join(WORK_DIR, f"gie_{cle}.json.vide")
+        if not os.path.exists(chemin):
+            open(chemin, "w").close()
+            os.utime(chemin, (quand, quand))
+    return n
+
+
+def gie_charge():
+    for chemin, ouvre in ((GIE_ETAT, open), (GIE_GRAINE, gzip.open)):
+        try:
+            with ouvre(chemin, "rt", encoding="utf-8") as f:
+                n = gie_reprend(json.load(f))
+            if n:
+                log(f"GIE : {n} historiques repris de {os.path.basename(chemin)}")
+        except FileNotFoundError:
+            continue
+        except Exception as e:
+            log(f"GIE : {os.path.basename(chemin)} illisible ({type(e).__name__})")
+
+
+def gie_rend():
+    """Dans le cloud seulement : le Mac garde ses fichiers de travail."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    with open(GIE_ETAT + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(gie_etat(), f, separators=(",", ":"))
+    os.replace(GIE_ETAT + ".tmp", GIE_ETAT)
+
+
 def fetch_gie(a2map):
     """AGSI+ (stockage) + ALSI (GNL), quotidien 2011+."""
     if not GIE_KEY:
@@ -1279,6 +1384,7 @@ def fetch_gie(a2map):
     alsi_fields = ["inventory", "sendOut", "dtmi"]
     stor, lng = {}, {}
     days = set()
+    gie_charge()
     for c in GIE_COUNTRIES + GIE_AGG:
         h = gie_series("agsi", c, agsi_fields)
         if h:
@@ -1292,6 +1398,7 @@ def fetch_gie(a2map):
         if h:
             lng[c] = h
             days |= set(h)
+    gie_rend()
     if not days:
         return None
     all_days = sorted(days)

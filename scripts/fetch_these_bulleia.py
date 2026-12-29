@@ -310,13 +310,15 @@ def _fred(sid, start):
 # ════════════════════════════════════════════════════════════════════════════
 # 5. AIE — électricité des data centers (observatoire « Energy and AI »)
 # ════════════════════════════════════════════════════════════════════════════
-# Série annuelle 2005 → dernière estimation, publiée sans compte dans le script
-# public de l'observatoire (pas de bouton de téléchargement) : somme des quatre
-# postes serveurs + autres équipements informatiques + refroidissement + autres
-# infrastructures, en TWh. Les projections (2030, 2035) viennent du rapport et
-# sont recopiées dans AIE_PROJECTIONS.
-AIE_OBS_JS = "https://iea.blob.core.windows.net/scripts/ai-observatory/ai-observatory.js"
-AIE_POSTES = ("Servers", "Other IT equipment", "Cooling", "Other infrastructure")
+# Série annuelle 2005 → année en cours, publiée sans compte par l'observatoire (pas de
+# bouton de téléchargement) : somme de tous les postes (serveurs, autres équipements
+# informatiques, refroidissement, autres infrastructures), en TWh. Le 10/12/2026 l'AIE a
+# sorti ses chiffres du script de la page pour un fichier à part, révisé toute la série et
+# ajouté 2026 ; elle n'y marque plus les années estimées : l'année de publication du
+# fichier, encore incomplète, est donc la seule tenue pour une estimation. Les projections
+# (2030, 2035) viennent du rapport et sont recopiées dans AIE_PROJECTIONS.
+AIE_JSON = "https://iea.blob.core.windows.net/scripts/ai-observatory/data/useByDataCentreData.json"
+AIE_GRAPHE = 2                          # « Data centre consumption by equipment »
 AIE_PROJECTIONS = {
     "edition": "AIE, « Key Questions on Energy and AI », 16 avril 2026",
     "url": "https://www.iea.org/reports/key-questions-on-energy-and-ai",
@@ -327,29 +329,39 @@ AIE_PROJECTIONS = {
 }
 
 
-def fetch_aie():
-    import re
-    txt = http_get_text(AIE_OBS_JS, timeout=90, accept="application/javascript,*/*")
-    objs = re.findall(r'\{\s*year:\s*"?(\d{4})(e?)"?,\s*type:\s*"([^"]+)",\s*value:\s*([-\d.eE]+)\s*\}', txt)
-    tot, estim = {}, set()
-    for an, e, typ, val in objs:
-        if typ in AIE_POSTES:
-            tot.setdefault(int(an), {})[typ] = float(val)
-            if e:
-                estim.add(int(an))
-    annees = sorted(a for a, d in tot.items() if len(d) == len(AIE_POSTES))
+def aie_series(blocs, publie):
+    """[(année, TWh)] observées et estimées. `publie` = l'année de publication du fichier."""
+    bloc = next((b for b in blocs if b.get("id") == AIE_GRAPHE), None) or {}
+    if bloc.get("unit") != "TWh":
+        raise RuntimeError(f"AIE : unité inattendue {bloc.get('unit')!r}")
+    tot = {}
+    for r in bloc.get("data") or []:
+        postes = [v for k, v in r.items() if k != "year" and isinstance(v, (int, float))]
+        if len(postes) >= 5 and len(postes) == len(r) - 1:       # un poste vide fausserait la somme
+            tot[int(r["year"])] = round(sum(postes), 1)
+    annees = sorted(tot)
     if len(annees) < 10:
         raise RuntimeError(f"AIE : {len(annees)} années complètes")
-    obs = [[a, round(sum(tot[a].values()), 1)] for a in annees if a not in estim]
-    est = [[a, round(sum(tot[a].values()), 1)] for a in annees if a in estim]
-    if not (300 < obs[-1][1] < 3000):
-        raise RuntimeError(f"AIE : valeur hors bornes {obs[-1]}")
+    obs = [[a, tot[a]] for a in annees if a < publie]
+    est = [[a, tot[a]] for a in annees if a >= publie]
+    if not obs or not (300 < obs[-1][1] < 3000):
+        raise RuntimeError(f"AIE : valeur hors bornes {obs[-1:]}")
+    return obs, est
+
+
+def fetch_aie():
+    from email.utils import parsedate_to_datetime
+    blocs = json.loads(http_get_text(AIE_JSON, timeout=90, accept="application/json,*/*"))
+    with urlopen(Request(AIE_JSON, method="HEAD"), timeout=60) as r:
+        publie = parsedate_to_datetime(r.headers["Last-Modified"])
+    obs, est = aie_series(blocs, publie.year)
     return {"observe": [p for p in obs if p[0] >= 2015], "estimation": est,
+            "publie_le": publie.strftime("%Y-%m-%d"),
             "projection": AIE_PROJECTIONS["points"], "edition": AIE_PROJECTIONS["edition"],
             "edition_url": AIE_PROJECTIONS["url"], "scenario": AIE_PROJECTIONS["scenario"],
             "note": AIE_PROJECTIONS["note"],
             "source_url": "https://www.iea.org/data-and-statistics/data-tools/energy-and-ai-observatory",
-            "api": AIE_OBS_JS}
+            "api": AIE_JSON}
 
 
 # ════════════════════════════════════════════════════════════════════════════

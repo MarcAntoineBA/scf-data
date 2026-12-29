@@ -553,7 +553,9 @@ def build_gdp():
 # ──────────────────────────────────────────────────────────────────────────
 # P4 — Électricité (Ember yearly) : génération TWh par pays + mix par source
 # ──────────────────────────────────────────────────────────────────────────
-EMBER_URL = "https://files.ember-energy.org/public-downloads/yearly_full_release_long_format.csv"
+# Novembre 2026 : l'ancien fichier « long » n'est plus tenu (il ne contient plus qu'un avis
+# de déménagement, en code 200) ; le nouveau a une ligne par source et une colonne par mesure.
+EMBER_URL = "https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv"
 EMBER_FUELS = ["Coal", "Gas", "Other Fossil", "Nuclear", "Hydro", "Wind",
                "Solar", "Bioenergy", "Other Renewables"]
 
@@ -570,40 +572,31 @@ def build_electricity():
         rd = csv.reader(stream)
         header = next(rd)
         col = {name: i for i, name in enumerate(header)}
-        ciso = col["ISO 3 code"]
-        ccat = col["Category"]
-        csub = col["Subcategory"]
-        cvar = col["Variable"]
-        cunit = col["Unit"]
-        cyear = col["Year"]
-        cval = col["Value"]
+        ciso, cyear, csrc = col["ISO 3 code"], col["Year"], col["Electricity source"]
+        cgen, cpart = col["Generation (TWh)"], col["Share of generation (%)"]
+        noms = {f.lower(): f for f in EMBER_FUELS}      # « Other fossil » s'écrivait « Other Fossil »
+
+        def nombre(x):
+            try:
+                return float(x)
+            except ValueError:
+                return None
+
         for row in rd:
-            if len(row) <= cval:
+            if len(row) != len(header):
                 continue
-            iso3 = row[ciso]
-            canon = want.get(iso3)
-            if not canon or row[ccat] != "Electricity generation":
+            canon = want.get(row[ciso])
+            if not canon or not row[cyear].isdigit() or int(row[cyear]) < 2000:
                 continue
-            unit = row[cunit]
-            sub = row[csub]
-            var = row[cvar]
-            try:
-                year = int(row[cyear])
-            except ValueError:
-                continue
-            if year < 2000:
-                continue
-            val = row[cval]
-            if val in ("", "NA", None):
-                continue
-            try:
-                val = float(val)
-            except ValueError:
-                continue
-            if sub == "Fuel" and unit == "TWh" and var in EMBER_FUELS:
-                gen.setdefault(canon, {}).setdefault(year, {})[var] = val
-            elif sub == "Aggregate fuel" and unit == "%" and var == "Clean":
-                clean.setdefault(canon, {})[year] = val
+            year, src = int(row[cyear]), row[csrc].lower()
+            if src in noms:
+                v = nombre(row[cgen])
+                if v is not None:
+                    gen.setdefault(canon, {}).setdefault(year, {})[noms[src]] = v
+            elif src == "clean":
+                v = nombre(row[cpart])
+                if v is not None:
+                    clean.setdefault(canon, {})[year] = v
         resp.close()
         mark("Ember:yearly_electricity", bool(gen))
     except Exception as e:

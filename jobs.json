@@ -704,7 +704,8 @@
       "category": "public",
       "outputs": [
         "reserves_or_ust_cache.js",
-        "reserves_or_ust_cache.json"
+        "reserves_or_ust_cache.json",
+        "reserves_or_ust_raw.json"
       ],
       "witness": "reserves_or_ust_cache.js"
     },
@@ -932,7 +933,8 @@
       "category": "public",
       "outputs": [
         "atlas_econ_cache.json",
-        "hydro_cache.json"
+        "hydro_cache.json",
+        "hydro_gie_etat.json"
       ],
       "witness": "hydro_cache.json"
     },

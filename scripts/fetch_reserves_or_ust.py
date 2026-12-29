@@ -141,6 +141,59 @@ def _lbma():
     return dict(sorted(px.items()))
 
 
+# LBMA refuse les programmes depuis le 30/09/2026 (403) et le butin brut a disparu au
+# changement de Mac (26/12). Les fixings, eux, vivent encore dans la serie de l'or de la
+# page Monnaies, qui les avait repris un par un (230 fins de trimestre verifiees egales).
+FIN_LBMA = "2026-09-29"            # dernier fixing jamais lu ; au-dela, le COMEX
+
+
+def _comex():
+    """Clotures du contrat de tete de l'or (Yahoo GC=F), journee en cours exclue."""
+    d = json.loads(_get("https://query1.finance.yahoo.com/v8/finance/chart/"
+                        "GC=F?range=1y&interval=1d", 60))["chart"]["result"][0]
+    ici = d["meta"].get("gmtoffset", -18000)
+    auj = datetime.fromtimestamp(time.time() + ici, timezone.utc).date().isoformat()
+    out = {}
+    for ts, v in zip(d["timestamp"], d["indicators"]["quote"][0]["close"]):
+        j = datetime.fromtimestamp(ts + ici, timezone.utc).date().isoformat()
+        if v and j < auj:
+            out[j] = round(float(v), 2)
+    return out
+
+
+def _or(precedent):
+    """Les fixings LBMA ; a defaut, ceux deja releves, prolonges par le COMEX."""
+    try:
+        px = _lbma()
+    except Exception:
+        px = {}
+    if len(px) >= 10000:
+        return px
+    px = dict(precedent or {})
+    if len(px) < 10000:
+        try:
+            with open(os.path.join(SITE_DIR, "monnaies_marche.json"), encoding="utf-8") as f:
+                o = json.load(f)["or_prix"]
+            zero = date(1970, 1, 1).toordinal()
+            px = dict((date.fromordinal(zero + int(k)).isoformat(), float(v))
+                      for k, v in zip(o["t"], o["v"]) if v)
+            px = dict((d, v) for d, v in px.items() if d >= "1968-04-01")
+        except Exception as e:
+            print("[reserves] serie de l'or publiee illisible : " + str(e), file=sys.stderr)
+    if len(px) < 10000:
+        raise ValueError("ni LBMA, ni fixings releves")
+    try:
+        neuf = dict((d, v) for d, v in _comex().items() if d > max(px))
+    except Exception as e:
+        print("[reserves] COMEX muet (" + str(e) + ")", file=sys.stderr)
+        neuf = {}
+    dernier = px[max(px)]
+    for d in sorted(neuf):             # un saut de plus de 12 % en un jour est un faux cours
+        if abs(neuf[d] / dernier - 1) < 0.12:
+            px[d] = dernier = neuf[d]
+    return dict(sorted(px.items()))
+
+
 def _cofer():
     """Reserves de change mondiales, trimestrielles (FMI/COFER, monde = G001)."""
     xml = _get("https://api.imf.org/external/sdmx/2.1/data/COFER/"
@@ -192,7 +245,7 @@ def collecter(brut_precedent=None):
     """Reseau seul. Chaque source qui tombe reprend sa valeur du run precedent
     plutot que de publier du vide (cf. project_scf_data, garde anti-cache-vide)."""
     brut = dict(brut_precedent or {})
-    plan = [("or_lbma", _lbma),
+    plan = [("or_lbma", lambda: _or(brut.get("or_lbma"))),
             ("change_cofer", _cofer),
             ("banque_mondiale", _banque_mondiale),
             ("ust_z1", lambda: _fred("BOGZ1FL263061130Q")),
@@ -415,6 +468,7 @@ def construire(brut):
         },
         "live": {
             "date": fix_live_d,
+            "source": "fixing LBMA" if fix_live_d <= FIN_LBMA else "cours COMEX",
             "gold_px": round(fix_live, 2),
             "gold_pct": round(or_live / tot_live * 100, 2),
             "ust_pct": round(ust_live / tot_live * 100, 2),
@@ -438,7 +492,8 @@ def construire(brut):
             "tonnage_reporte_t": round(tonnage[derniere_valide]),
             "tonnage_annees_rejetees": rejetees,
             "sources": [
-                "LBMA - fixing or USD quotidien depuis 1968 (prices.lbma.org.uk)",
+                "LBMA - fixing or USD quotidien, 1968 au 29/09/2026 (prices.lbma.org.uk)",
+                "COMEX - contrat de tete GC=F, clotures quotidiennes depuis le 30/09/2026",
                 "FMI COFER - G001.TFXRA.CI_T.NV_USD.Q, change mondial trimestriel 1999+",
                 "Banque mondiale - FI.RES.TOTL.CD / FI.RES.XGLD.CD, somme des pays declarants",
                 "FRED BOGZ1FL263061130Q - Z.1, bons du Tresor des institutions officielles etrangeres",

@@ -114,6 +114,10 @@ OECD_DSD = ("https://sdmx.oecd.org/public/rest/data/"
             "OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0/"
             ".M.N.CPI.PA.{exp}.N.GY?startPeriod={start}"
             "&format=jsondata&dimensionAtObservation=AllDimensions")
+# Depuis janvier 2026, la plupart des pays européens ne déclarent plus que dans la nomenclature
+# de 2018, rangée par l'OCDE dans un second jeu : sans lui, la France s'arrêtait à décembre 2025.
+# Les deux jeux se recouvrent de 1990 à 2025 (écart médian nul) ; le second ne fait que PROLONGER.
+OECD_DSD_2018 = OECD_DSD.replace("DSD_PRICES@DF_PRICES_ALL", "DSD_PRICES_COICOP2018@DF_PRICES_C2018_ALL")
 OECD_EXPENDITURE = {
     "infl_core": "_TXCP01_NRG",
     "infl_food": "CP01",
@@ -186,32 +190,33 @@ def _oecd_get(url, timeout=180, retries=3):
     return None
 
 
-def _oecd_parse(doc, a3set):
-    """SDMX-JSON « AllDimensions » → {a3: {année: moyenne des glissements},
-    a3: {'_last': (période, valeur)}}.
+def _oecd_mois(doc, a3set):
+    """SDMX-JSON « AllDimensions » → {a3: {'AAAA-MM': glissement annuel}}.
 
     Le format place les observations dans un dict dont la CLÉ est la liste des
     index de dimension séparés par ':'. On ne peut donc rien lire sans la table
     des dimensions — d'où la reconstruction des index ci-dessous.
     """
     if not doc:
-        return {}, {}
+        return {}
     try:
-        struct = doc["data"]["structures"][0]
+        # Fin 2026, l'OCDE est revenue au format 1.0 (« structure », un objet) quelle que soit la
+        # version demandée ; avant, c'était le 2.0 (« structures », une liste). On lit les deux.
+        d_ = doc["data"]
+        struct = d_["structures"][0] if d_.get("structures") else d_["structure"]
         dims = struct["dimensions"]["observation"]
         obs = doc["data"]["dataSets"][0]["observations"]
     except (KeyError, IndexError, TypeError):
         sys.stderr.write("[WARN] OCDE prix : structure SDMX inattendue\n")
-        return {}, {}
+        return {}
     pos = {d["id"]: (i, [v["id"] for v in d["values"]]) for i, d in enumerate(dims)}
     if "REF_AREA" not in pos or "TIME_PERIOD" not in pos:
         sys.stderr.write("[WARN] OCDE prix : REF_AREA/TIME_PERIOD absentes\n")
-        return {}, {}
+        return {}
     i_area, areas = pos["REF_AREA"]
     i_time, times = pos["TIME_PERIOD"]
 
-    # {a3: {année: [glissements mensuels]}} puis moyenne ; et le dernier mois.
-    by_year, last = {}, {}
+    mois = {}
     for key, val in obs.items():
         try:
             idx = [int(x) for x in key.split(":")]
@@ -223,13 +228,30 @@ def _oecd_parse(doc, a3set):
         if x is None or a3 not in a3set:
             continue
         try:
-            year = int(period[:4])
-            x = float(x)
+            int(period[:4])
+            mois.setdefault(a3, {})[period] = float(x)
         except (ValueError, TypeError):
             continue
-        by_year.setdefault(a3, {}).setdefault(year, []).append(x)
-        if a3 not in last or period > last[a3][0]:
-            last[a3] = (period, x)
+    return mois
+
+
+def _oecd_prolonge(ancien, nouveau):
+    """L'ancien jeu fait foi ; le nouveau n'apporte que les mois d'après."""
+    out = {a3: dict(m) for a3, m in ancien.items()}
+    for a3, m in nouveau.items():
+        fin = max(out.get(a3) or {"": 0})
+        out.setdefault(a3, {}).update({p: x for p, x in m.items() if p > fin})
+    return out
+
+
+def _oecd_annees(mois):
+    """{a3: {année: moyenne des glissements}}, {a3: (dernier mois, valeur)}."""
+    by_year, last = {}, {}
+    for a3, m in mois.items():
+        for period, x in m.items():
+            by_year.setdefault(a3, {}).setdefault(int(period[:4]), []).append(x)
+            if a3 not in last or period > last[a3][0]:
+                last[a3] = (period, x)
 
     out = {}
     for a3, years in by_year.items():
@@ -255,8 +277,9 @@ def fetch_oecd_prices(a3set, verbose=True):
     """
     hist, last_pt, got = {}, {}, 0
     for key, exp in OECD_EXPENDITURE.items():
-        doc = _oecd_get(OECD_DSD.format(exp=exp, start=OECD_START))
-        years, last = _oecd_parse(doc, a3set)
+        years, last = _oecd_annees(_oecd_prolonge(
+            _oecd_mois(_oecd_get(OECD_DSD.format(exp=exp, start=OECD_START)), a3set),
+            _oecd_mois(_oecd_get(OECD_DSD_2018.format(exp=exp, start=OECD_START)), a3set)))
         if not years:
             if verbose:
                 print(f"[OCDE.prix] {key} ({exp}) : VIDE")
