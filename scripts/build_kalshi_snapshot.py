@@ -83,6 +83,8 @@ CATEGORIES = {
     "Politics": "politique",
     "Climate and Weather": "climat",
     "Health": "sante",
+    "AI": "ai",                # 29/12/2026 : nouvelles catégories chez Kalshi
+    "Business": "markets",     # une société, comme « Companies »
 }
 
 # « Yes »/« No » sur un contrat binaire ne nomment rien : la page masque déjà ces

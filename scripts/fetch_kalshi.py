@@ -96,6 +96,7 @@ CATEGORIES_GARDEES = {
     "Economics", "Financials", "Politics", "World", "Climate and Weather",
     "Science and Technology", "Companies", "Health",
     "Elections", "Crypto", "Commodities",
+    "AI", "Business",                      # ouvertes par Kalshi en décembre 2026
 }
 # Écartées SCIEMMENT. « Mentions » = « X prononcera-t-il le mot Y » ; « Social » = audiences et
 # abonnés. Ni l'un ni l'autre ne porte de conséquence sur un book, et les nommer ici les
