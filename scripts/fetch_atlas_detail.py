@@ -63,6 +63,7 @@ Meta pays : assets/js/atlas/atlas_countries_meta.js (override env ATLAS_META_PAT
 import argparse
 import copy
 import csv
+import gzip
 import io
 import json
 import math
@@ -145,6 +146,70 @@ _HARVARD_CANDIDATES = [
 ]
 HARVARD_DIR = next((p for p in _HARVARD_CANDIDATES if p and Path(p).exists()
                     and (Path(p) / "hs4.csv").exists()), None)
+
+# RÉSERVE DU COMMERCE HARVARD (29/12/2026). Les CSV Harvard (46 Mo, une édition par an) ne vivent que
+# sur le Mac. La machine du cloud ne les a pas et partait d'une base sans eux : son Atlas n'avait ni
+# principaux exports, ni treemaps, ni partenaires, ni opportunités de diversification, pour 217 pays.
+# Chaque passage qui a lu les CSV range donc le résultat ici ; un passage sans CSV y puise ce qui manque.
+# ⚠ Nouvelle édition Harvard : pousser aussi ce fichier dans scf-data/scripts/.
+RESERVE_COMMERCE = _SCRIPT_DIR / "atlas_commerce_reserve.json.gz"
+CLES_COMMERCE = ("top_exports", "top_exports_src", "export_products", "export_total_usd", "export_year",
+                 "export_by_sector", "export_sector_n", "import_products", "import_total_usd",
+                 "import_year", "import_by_sector", "import_sector_n", "import_src", "partners_exp",
+                 "partners_exp_src", "diversif", "diversif_src")
+
+
+def lire_reserve_commerce(chemin=None):
+    try:
+        with gzip.open(chemin or RESERVE_COMMERCE, "rt", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError, EOFError):
+        return {}
+
+
+def ecrire_reserve_commerce(countries, labels, chemin=None):
+    """Range le bloc Harvard. Refuse un bloc maigre (< 200 pays) : jamais du vide par-dessus du bon."""
+    pays = {a3: {k: e["trade"][k] for k in CLES_COMMERCE if e["trade"].get(k) is not None}
+            for a3, e in countries.items() if e.get("trade")}
+    pays = {a3: t for a3, t in pays.items() if t.get("export_products") or t.get("top_exports")}
+    if sum(1 for t in pays.values() if t.get("top_exports")) < 200:
+        return False
+    chemin = Path(chemin or RESERVE_COMMERCE)
+    neuf = {"pays": pays, "hs4_labels": labels}
+    if lire_reserve_commerce(chemin) == neuf:
+        return True
+    tmp = chemin.with_name(chemin.name + ".tmp")
+    with open(tmp, "wb") as brut, gzip.GzipFile(filename="", mode="wb", fileobj=brut, mtime=0) as f:
+        f.write(json.dumps(neuf, separators=(",", ":"), ensure_ascii=False, sort_keys=True).encode("utf-8"))
+    os.replace(tmp, chemin)
+    return True
+
+
+def completer_commerce(countries, anciens, reserve):
+    """Pose les champs Harvard ABSENTS (jamais les présents) : cache précédent d'abord, réserve ensuite.
+    Un groupe (export, import…) vient d'une seule source, pour ne pas mêler deux éditions."""
+    groupes = (("top_exports", "top_exports_src"),
+               ("export_products", "export_total_usd", "export_year", "export_by_sector", "export_sector_n"),
+               ("import_products", "import_total_usd", "import_year", "import_by_sector", "import_sector_n",
+                "import_src"),
+               ("partners_exp", "partners_exp_src"),
+               ("diversif", "diversif_src"))
+    n = 0
+    for a3, e in countries.items():
+        tr = e.get("trade") or {}
+        for g in groupes:
+            if tr.get(g[0]):
+                continue
+            for src in (((anciens or {}).get(a3) or {}).get("trade") or {}, (reserve.get("pays") or {}).get(a3) or {}):
+                if src.get(g[0]):
+                    for k in g:
+                        if src.get(k) is not None:
+                            tr[k] = copy.deepcopy(src[k])
+                    n += 1
+                    break
+        if tr:
+            e["trade"] = tr
+    return n
 
 # Répertoire logos : env > repo Desktop (run manuel) > Caches (launchd).
 if os.environ.get("ATLAS_LOGO_DIR"):
@@ -495,6 +560,13 @@ WB_HIST = {
     "gdp_emp": ("SL.GDP.PCAP.EM.KD", sig4),   # PIB par personne employée (PPA const. 2021)
     "gni_pc": ("NY.GNP.PCAP.PP.CD", sig4),    # RNB / habitant (PPA) = le REVENU, ≠ PIB/hab
     "cons_pc": ("NE.CON.PRVT.PC.KD", sig4),   # consommation des ménages / hab (const. 2015)
+    # ── Consommation dans le PIB (demande MA, 2026-09-09) ──
+    # Les dépenses publiques, elles, viennent du FMI (voir IMF_CODES → gov_exp) : la
+    # série Banque mondiale GC.XPN.TOTL.GD.ZS ne couvre que l'État CENTRAL, ce qui rend
+    # un pays fédéral incomparable à un pays unitaire (Allemagne 31 % vs France 47 %),
+    # et il lui manque la Chine et le Nigeria.
+    "cons_gdp": ("NE.CON.TOTL.ZS", r1),       # consommation finale totale (% PIB)
+    "cons_prvt": ("NE.CON.PRVT.ZS", r1),      # consommation des ménages seuls (% PIB)
     # ── v18 — VOLET PRIX & INFLATION (cf. atlas_prix.py pour le sens de chacune) ──
     # Le déflateur mesure le prix de tout ce que le pays PRODUIT, l'IPC celui de
     # ce qu'il CONSOMME : l'écart entre les deux porte les termes de l'échange.
@@ -638,7 +710,12 @@ IMF_CODES = {"growth": "NGDP_RPCH", "infl": "PCPIPCH", "unemp_imf": "LUR",
              # indispensable de PCPIPCH (moyenne annuelle) : quand la fin de
              # période passe SOUS la moyenne, la désinflation a déjà commencé et
              # la moyenne mettra un an à le dire. Détail dans atlas_prix.py.
-             "infl_eop": "PCPIEPCH"}
+             "infl_eop": "PCPIEPCH",
+             # Dépenses TOTALES des administrations publiques (État + collectivités +
+             # sécurité sociale) en % du PIB. 197 pays, dont 190 pour l'année en cours.
+             # ⚠ Ne pas confondre avec les recettes fiscales (taxrev) : l'écart entre
+             # les deux, c'est le déficit.
+             "gov_exp": "G_X_G01_GDP_PT"}
 IMF_A3_FIX = {"UVK": "XKX", "WBG": "PSE"}
 
 
@@ -2463,11 +2540,17 @@ HIST_OWNER = {
            "emp_agr", "emp_ind", "emp_srv", "gdp_emp", "gni_pc", "cons_pc",
            # v18 — volet Prix (idem : sans cette ligne, la série fraîche est
            # SILENCIEUSEMENT jetée par la fusion par source)
-           "deflator", "m2_gr", "rinr", "fx_lcu", "ppp_lcu"],
+           "deflator", "m2_gr", "rinr", "fx_lcu", "ppp_lcu",
+           # Consommation finale (totale et ménages) en % du PIB — demande MA :
+           # métriques de carte. Sans cette ligne, la fusion par source les jette.
+           "cons_gdp", "cons_prvt"],
     "WGI": ["wgi_rl", "wgi_ge", "wgi_pv", "wgi_cc"],
     "IMF": ["growth", "infl", "cab", "debt", "fiscal", "int_gdp", "int_exp",
             # v18 — inflation fin de période
-            "infl_eop"],
+            "infl_eop",
+            # Dépenses publiques TOUTES administrations — même règle que taxrev :
+            # sans cette ligne la série fraîche est silencieusement jetée.
+            "gov_exp"],
     # v5 — 7 séries OWID + E top10 (idem : à inscrire ici sinon jetées par la fusion par source)
     "OWID": ["fh", "vdem", "cpi",
              "co2pc", "energypc", "enintensity", "renew_elec", "hdi", "medage", "schooling",
@@ -2878,12 +2961,20 @@ def assemble(meta, old, args):
     if elecmix_ok and elec_mix.get("WLD") and countries.get("WLD") is not None:
         countries["WLD"]["elec_mix"] = elec_mix["WLD"]
 
+    # Champs Harvard manquants (CSV absents, ou bloc partiel) : cache précédent, puis réserve.
+    reserve = lire_reserve_commerce()
+    n_repris = completer_commerce(countries, old_countries, reserve)
+    if n_repris:
+        print(f"[commerce] {n_repris} blocs Harvard repris du cache précédent ou de la réserve")
+
     # ── meta.hs4_labels : union des codes HS4 de tous les export_products (pays+agrégats) ──
     # Priorité au libellé FR courant (HS4_FR), repli EN (harmonized-system.csv, HS 2022 4-digits).
     hs4_union = set()
     for e in countries.values():
         tr = e.get("trade", {}) or {}
         for pair in tr.get("export_products", []) or []:
+            hs4_union.add(pair[0])
+        for pair in tr.get("import_products", []) or []:   # 12 codes n'existent qu'à l'import
             hs4_union.add(pair[0])
         for d in tr.get("diversif", []) or []:      # E — libeller aussi les produits d'opportunité
             hs4_union.add(d["hs4"])
@@ -2896,8 +2987,14 @@ def assemble(meta, old, args):
         elif hs4_en.get(code):
             hs4_labels[code] = hs4_en[code]
             n_lab_en += 1
+        elif (reserve.get("hs4_labels") or {}).get(code):
+            hs4_labels[code] = reserve["hs4_labels"][code]
     print(f"[hs4_labels] {len(hs4_labels)} libellés ({n_lab_fr} FR + {n_lab_en} EN) "
           f"sur {len(hs4_union)} codes de l'union")
+
+    if harv_ok and not only_set and not args.dry_run:
+        if not ecrire_reserve_commerce(countries, hs4_labels):
+            sys.stderr.write("[GUARD] réserve du commerce Harvard inchangée (bloc trop maigre)\n")
 
     # ── SÉRIE DÉRIVÉE : productivité marginale de la dette ────────────────────
     # Doit tourner APRÈS la fusion des sources (elle croise IMF `debt`, WB
