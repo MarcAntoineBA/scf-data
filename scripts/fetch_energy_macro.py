@@ -159,7 +159,9 @@ def _eia_spr():
             "length": 5000,
         }
         url = "https://api.eia.gov/v2/petroleum/stoc/wstk/data/?" + urllib.parse.urlencode(params, doseq=True)
-        req = urllib.request.Request(url, headers={"User-Agent": "SiteCryptoFinance"})
+        # 29/12/2026 : l'EIA répond 403 à tout nom de programme personnalisé, même avec la clé ;
+        # Python sous son vrai nom passe. Ne pas remettre d'en-tête User-Agent ici.
+        req = urllib.request.Request(url)
         with urllib.request.urlopen(req, timeout=40) as r:
             d = json.loads(r.read().decode("utf-8", "ignore"))
         data = d.get("response", {}).get("data", [])

@@ -184,15 +184,17 @@ def http_bytes(url, timeout=180, tries=3, headers=None):
     last = None
     for i in range(tries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA,
-                                                       **(headers or {})})
+            # 29/12/2026 : l'EIA répond 403 à tout nom de programme personnalisé, même avec la
+            # clé ; Python sous son vrai nom passe. Pas d'en-tête User-Agent pour elle.
+            nom = {} if url.startswith("https://api.eia.gov/") else {"User-Agent": UA}
+            req = urllib.request.Request(url, headers={**nom, **(headers or {})})
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as e:
             last = e
             if i < tries - 1:
                 time.sleep(2 + 4 * i)
-    log(f"ÉCHEC {url[:96]} : {last}")
+    log(f"ÉCHEC {re.sub(r'api_key=[^&]*', 'api_key=…', url)[:96]} : {last}")   # jamais la clé au journal
     return None
 
 

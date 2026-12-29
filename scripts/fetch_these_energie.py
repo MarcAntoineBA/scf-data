@@ -117,7 +117,10 @@ OWID_GRAPHER = "https://ourworldindata.org/grapher/"
 # ════════════════════════════════════════════════════════════════
 
 def http_get(url, timeout=30, max_retries=4, accept="text/csv,application/json,*/*"):
-    req = Request(url, headers={"User-Agent": UA, "Accept": accept})
+    # 29/12/2026 : l'EIA répond 403 à tout nom de programme personnalisé, même avec la clé ;
+    # Python sous son vrai nom passe. Pas d'en-tête User-Agent pour elle.
+    entetes = {"Accept": accept} if url.startswith("https://api.eia.gov/") else {"User-Agent": UA, "Accept": accept}
+    req = Request(url, headers=entetes)
     last_err = None
     for attempt in range(max_retries):
         try:

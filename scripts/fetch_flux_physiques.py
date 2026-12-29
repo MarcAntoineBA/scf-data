@@ -82,7 +82,9 @@ UA = {"User-Agent": "SiteCryptoFinance/1.0 (dashboard perso)"}
 def _get(url, timeout=90, headers=None, retries=0):
     """GET avec retry/backoff sur 429 — la clé EIA DEMO_KEY est partagée
     mondialement et rate-limitée ; sans retry, un run sur deux revient vide."""
-    h = dict(UA)
+    # 29/12/2026 : l'EIA répond 403 à tout nom de programme personnalisé, même avec la clé ;
+    # Python sous son vrai nom passe. Pas d'en-tête User-Agent pour elle.
+    h = {} if url.startswith("https://api.eia.gov/") else dict(UA)
     if headers:
         h.update(headers)
     delay = 6
@@ -132,7 +134,7 @@ def build_pboc_gold():
         "IRFCLDT1_IRFCL65_USD",   # total réserves officielles, USD
     ]
     key = "CHN." + "+".join(inds) + "..M"
-    url = f"https://api.imf.org/external/sdmx/2.1/data/IRFCL/{urllib.parse.quote(key, safe='.+')}"
+    url = f"https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IRFCL/{urllib.parse.quote(key, safe='.+')}"
     try:
         xml = _get(url, timeout=120, headers={"Accept": "application/xml"})
     except Exception as e:
