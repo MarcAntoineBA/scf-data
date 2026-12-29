@@ -66,6 +66,7 @@ fabrique un faux plat. D'où la cadence 10 min ET le dédoublonnage par la valeu
 en aval — l'un sans l'autre ne suffit pas, puisque l'horodatage, lui, change à
 chaque appel.
 """
+import gzip
 import json
 import os
 import statistics
@@ -277,6 +278,43 @@ def rollup(src_path, dst_path, retention, tronque):
     return ajoutes
 
 
+# Les 80 jours d'historique horaire effacés le 15/12/2026 par un téléchargement manqué
+# (voir tools/test_rappel_pieces_jointes.py). La réserve ne sert que pour les heures
+# plus anciennes que la première connue ; passé 90 jours elle n'a plus d'effet.
+RESERVE = Path(__file__).resolve().parent / "orderflow_funding_1h_reprise.json.gz"
+
+
+def reprendre(chemin, retention):
+    """Remet dans l'historique les heures de la réserve qui le précèdent."""
+    try:
+        vieux = json.loads(gzip.decompress(RESERVE.read_bytes()))
+    except (OSError, ValueError):
+        return 0
+    h = load(chemin, {"venues": [], "rows": []})
+    limite = (datetime.now(timezone.utc) - retention).strftime("%Y-%m-%dT%H:%M:%SZ")
+    debut = min((r[0] for r in h["rows"]), default="9999")
+    lignes = [r for r in vieux["rows"] if limite <= r[0] < debut]
+    if not lignes:
+        return 0
+    index = {v: i for i, v in enumerate(h["venues"])}
+    for v in vieux["venues"]:
+        if v not in index:
+            index[v] = len(h["venues"])
+            h["venues"].append(v)
+    repris = []
+    for r in lignes:
+        neuve = [r[0]]
+        for valeurs in r[1:]:
+            arr = [None] * len(h["venues"])
+            for i, x in enumerate(valeurs):
+                arr[index[vieux["venues"][i]]] = x
+            neuve.append(arr)
+        repris.append(neuve)
+    h["rows"] = repris + h["rows"]
+    write_atomic(chemin, json.dumps(h, separators=(",", ":")))
+    return len(repris)
+
+
 def stats_for(venues, sym):
     """Statistiques transversales. La MÉDIANE, pas la moyenne : une venue naissante
     à +200 % d'APR déplacerait la moyenne de plusieurs points et ferait mentir le
@@ -394,6 +432,9 @@ def main():
     write_atomic(CACHE_JS, "window.__OF_FUNDING__=" + body + ";\n")
 
     n5 = hist_append(HIST["5m"], RETENTION["5m"], ts, per_venue, symbols)
+    repris = reprendre(HIST["1h"], RETENTION["1h"])
+    if repris:
+        print(f"  {repris} heures reprises de la réserve")
     n1h = rollup(HIST["5m"], HIST["1h"], RETENTION["1h"],
                  lambda t: t[:13] + ":00:00Z")
     n1d = rollup(HIST["1h"], HIST["1d"], RETENTION["1d"],

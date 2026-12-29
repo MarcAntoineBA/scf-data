@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 
 import index_fraicheur
@@ -311,23 +312,42 @@ def rapatrier_pieces_jointes(noms):
     On ne rapatrie QUE ce que les collecteurs de cette cadence vont réécrire : tirer les
     93 Mo du parc à chaque passage de cinq minutes coûterait plus que ça ne rapporte.
     Un fichier absent de la release (jamais produit) répond 404 : on passe, sans bruit.
+
+    ⚠ MAIS UN TÉLÉCHARGEMENT RATÉ N'EST PAS UN FICHIER ABSENT (29/12/2026). Il n'y avait
+    qu'une tentative, et tout échec valait « repartir de zéro ». Le 15/12, un seul
+    téléchargement manqué a remplacé 90 jours d'historique horaire du financement par
+    les 8 derniers, sans un mot : la garde « ce fichier fond » compare à la copie
+    précédente, et c'est justement elle qui manquait. On insiste donc, et si le fichier
+    reste hors d'atteinte on le NOTE dans `.non_rendus` : ses collecteurs ne partent pas
+    et rien n'est publié à sa place. Mieux vaut une donnée d'il y a une heure qu'un
+    historique perdu.
     """
     os.makedirs(RELEASE_OUT, exist_ok=True)
     repris = 0
+    avant = non_rendus()
+    publies = None            # la liste des pièces jointes, demandée une seule fois
+    manquants = set()
     for name in sorted(noms):
-        if os.path.exists(os.path.join(CACHE_DIR, name)):
-            continue          # déjà là (machine d'origine, ou petit fichier versionné)
-        try:
-            with urllib.request.urlopen(RELEASE_URL + name, timeout=120) as r:
-                contenu = r.read()
-                # La date d'envoi de la pièce jointe est la seule trace de son âge
-                # réel : sans elle, le fichier redescend daté de maintenant et fait
-                # croire à son collecteur qu'il vient de travailler.
-                envoi = r.headers.get("Last-Modified")
-        except Exception:
-            continue          # 404 ou réseau muet : le collecteur repartira de zéro
+        if name in avant:
+            # Un passage précédent n'a pas pu le rendre : ce qui traîne ici a été
+            # fabriqué sans base, il ne doit pas passer pour l'original.
+            for d in (CACHE_DIR, SCRIPTS):
+                try:
+                    os.remove(os.path.join(d, name))
+                except OSError:
+                    pass
+        elif os.path.exists(os.path.join(CACHE_DIR, name)):
+            continue          # déjà là (machine d'origine, ou passage précédent)
+        if os.path.exists(os.path.join(CACHE_OUT, name)):
+            continue          # versionné : le clone l'a apporté, une vieille pièce
+                              # jointe du même nom ne doit pas passer devant
+        if publies is None:
+            publies = pieces_jointes_publiees()
+        contenu, envoi, sur = telecharger(RELEASE_URL + name, name in publies)
         if not contenu:
-            continue          # un fichier vide serait pire qu'absent : il ferait base
+            if not sur:
+                manquants.add(name)
+            continue          # jamais produit : le collecteur part d'une page blanche
         destination = os.path.join(RELEASE_OUT, name)
         with open(destination, "wb") as f:
             f.write(contenu)
@@ -338,7 +358,77 @@ def rapatrier_pieces_jointes(noms):
             except (TypeError, ValueError, OverflowError, OSError):
                 pass          # en-tête illisible : on garde la date de téléchargement
         repris += 1
+    with open(NON_RENDUS, "w", encoding="utf-8") as f:
+        f.write("".join(n + "\n" for n in sorted(manquants)))
+    if manquants:
+        print(f"  ! {len(manquants)} gros cache(s) hors d'atteinte, leurs collecteurs "
+              "ne partent pas : " + ", ".join(sorted(manquants)))
     return repris
+
+
+# Gros fichiers que ce passage n'a pas pu rendre. Un fichier sur disque et non une
+# variable : une exécution enchaîne plusieurs passages, et le suivant doit le savoir.
+NON_RENDUS = os.path.join(ROOT, ".non_rendus")
+RELEASE_API = "https://api.github.com/repos/{}/releases/tags/data".format(
+    RELEASE_URL.split("github.com/")[1].split("/releases/")[0])
+ATTENTES_S = (3, 10, 25)
+
+
+def pieces_jointes_publiees():
+    """Les noms des pièces jointes qui existent. Vide si la liste est illisible : un 404
+    redevient alors une absence, comme avant — on dégrade, on ne bloque pas le parc.
+
+    Deux lectures à vingt secondes d'écart : pendant un renvoi, GitHub supprime la pièce
+    jointe avant de poser la nouvelle, et une seule lecture la croirait disparue."""
+    noms = set()
+    for tour in range(2):
+        try:
+            req = urllib.request.Request(RELEASE_API, headers={"User-Agent": "scf-data"})
+            jeton = os.environ.get("GH_TOKEN")
+            if jeton:
+                req.add_header("Authorization", "Bearer " + jeton)
+            with urllib.request.urlopen(req, timeout=30) as r:
+                noms |= {a["name"] for a in json.load(r).get("assets", [])}
+        except Exception as e:
+            print(f"  ! liste des pièces jointes illisible ({type(e).__name__})")
+        if tour == 0:
+            time.sleep(PAUSE_LISTE_S)
+    return noms
+
+
+PAUSE_LISTE_S = 20
+
+
+def non_rendus():
+    try:
+        with open(NON_RENDUS, encoding="utf-8") as f:
+            return {l.strip() for l in f} - {""}
+    except OSError:
+        return set()
+
+
+def telecharger(url, attendu):
+    """(contenu, date d'envoi, sûr). `sûr` = l'absence est établie, pas supposée.
+
+    Un 404 ne prouve l'absence que si le fichier n'est pas `attendu`, c'est-à-dire
+    s'il ne figure pas dans la liste des pièces jointes publiées."""
+    for attente in ATTENTES_S + (None,):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:
+                contenu = r.read()
+                # La date d'envoi de la pièce jointe est la seule trace de son âge
+                # réel : sans elle, le fichier redescend daté de maintenant et fait
+                # croire à son collecteur qu'il vient de travailler.
+                if contenu:
+                    return contenu, r.headers.get("Last-Modified"), True
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and not attendu:
+                return None, None, True
+        except Exception:
+            pass              # réseau : on insiste
+        if attente is not None:
+            time.sleep(attente)
+    return None, None, False
 
 
 def lire_ecrits():
@@ -361,6 +451,17 @@ def lire_ecrits():
             if isinstance(quand, (int, float)) and quand > 0:
                 fusion[nom] = max(fusion.get(nom, 0), float(quand))
     return fusion
+
+
+def ecrits_de(bucket):
+    """Le registre d'UNE cadence : { nom : epoch }, vide s'il est illisible."""
+    try:
+        with open(os.path.join(CACHE_OUT, f"{ECRITS_PREFIXE}{bucket}.json"),
+                  encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {n: q for n, q in d.items() if isinstance(q, (int, float))} if isinstance(d, dict) else {}
 
 
 def ecrire_ecrits(bucket, noms, quand):
@@ -774,11 +875,14 @@ def collect(manifest):
     """
     os.makedirs(RELEASE_OUT, exist_ok=True)
     small, big, absent, retires, fondus, perimes, casses, vides = [], [], [], [], [], [], [], []
+    perdus = non_rendus()
     for name in manifest:
         src = os.path.join(CACHE_DIR, name)
         if not os.path.exists(src):
             absent.append(name)
             continue
+        if name in perdus:
+            continue          # fabriqué sans sa base : on garde ce qui est publié
         taille = os.path.getsize(src)
         # Un paquet de fiches reste versionné quelle que soit sa taille : la
         # pièce jointe est un canal que la route `/data/` du site ne lit pas.
@@ -899,7 +1003,11 @@ def main():
     manifest = [l.strip() for l in open(MANIFEST) if l.strip()] if os.path.exists(MANIFEST) else []
     # Ce que les collecteurs de cette cadence vont réécrire : ce sont exactement les
     # fichiers dont ils relisent la version précédente pour la fusionner.
-    attendus = {n for j in due for n in j.get("outputs", [])} & set(manifest)
+    # Plus ce que cette cadence a écrit récemment sans le déclarer (dix gros fichiers
+    # dans ce cas le 29/12/2026 : jamais rendus, donc jamais protégés).
+    attendus = ({n for j in due for n in j.get("outputs", [])}
+                | {n for n, q in ecrits_de(args.bucket).items()
+                   if time.time() - q < 30 * 86400}) & set(manifest)
     restored, repris, redates = prepare_env(attendus)
     timeout = timeout_of(args.bucket)
 
@@ -952,7 +1060,14 @@ def main():
     budget = BUDGET_PASSAGE_S.get(args.bucket)
     echeance = t0 + budget if budget else None
 
+    perdus = non_rendus()
+
     def lancer_borne(j):
+        sans_base = perdus & set(j.get("outputs") or [])
+        if sans_base:
+            return dict(job=j["id"], ok=False, secs=0, code=None,
+                        why="non lancé : cache précédent hors d'atteinte ("
+                            + ", ".join(sorted(sans_base)[:3]) + "), il serait reparti de zéro")
         accorde = temps_accorde(timeout, echeance, time.time())
         if not accorde:
             return dict(job=j["id"], ok=False, secs=0, code=None,
