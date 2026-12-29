@@ -248,6 +248,12 @@ def outputs_of(script_name, witness):
 # silencieusement — le fichier ne connaît que ce que les plists racontent, et ces
 # collecteurs-là ne racontent rien à personne. Toute nouveauté vient donc ici.
 SANS_PLIST = [
+    # Atlas, inflation et change MENSUELS du FMI (29/12/2026). La tâche du Mac n'avait
+    # jamais été chargée : la carte est restée aux données du 9 août.
+    dict(id="atlashf", script="fetch_atlas_hf.py", args=[],
+         schedule="toutes les 24 h", per_day=1.0, cadence="daily", category="public",
+         outputs=["atlas_hf_cache.js", "atlas_hf_cache.json"],
+         witness="atlas_hf_cache.json"),
     # Kalshi (29/12/2026) : né dans le cloud, sans producteur sur le Mac. La page ne lit
     # que `prediction_markets_kalshi.js`, seul des six sous 1 Mo : c'est le seul qui
     # redescend sur le Mac, les autres vivent en pièces jointes.

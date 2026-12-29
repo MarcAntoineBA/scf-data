@@ -116,6 +116,20 @@
       "witness": "atlas_econ_cache.json"
     },
     {
+      "id": "atlashf",
+      "script": "fetch_atlas_hf.py",
+      "args": [],
+      "schedule": "toutes les 24 h",
+      "per_day": 1.0,
+      "cadence": "daily",
+      "category": "public",
+      "outputs": [
+        "atlas_hf_cache.js",
+        "atlas_hf_cache.json"
+      ],
+      "witness": "atlas_hf_cache.json"
+    },
+    {
       "id": "atlasmaritime",
       "script": "fetch_atlas_maritime.py",
       "args": [],
