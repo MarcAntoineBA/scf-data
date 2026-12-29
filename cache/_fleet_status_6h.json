@@ -1,25 +1,25 @@
 {
  "bucket": "6h",
  "run": {
-  "ts": "2026-12-29T14:46:52Z",
+  "ts": "2026-12-29T20:49:51Z",
   "total": 30,
   "ok": 28,
-  "secs": 1726.2,
-  "changed": 89,
-  "versionnes": 80,
-  "pieces_jointes": 9,
+  "secs": 1899.7,
+  "changed": 86,
+  "versionnes": 79,
+  "pieces_jointes": 7,
   "absents": 34,
   "muets": [],
   "failed": [
    {
     "job": "atlasmaritime",
-    "why": "RuntimeError: échec requête après 4 essais : ArcGIS error: {'code': 429, 'message': 'Unable to perform query. Too many requests.', 'details': ['API calls quota exceeded (11260 request units)! maximum "
+    "why": "RuntimeError: échec requête après 4 essais : ArcGIS error: {'code': 400, 'message': '', 'details': ['Unable to perform query. Please check your parameters.']}"
    },
    {
     "job": "tradfihist",
-    "why": "[ALERTE] source(s) en panne, cache ecrit PARTIELLEMENT a jour (ok=12 kept=3 fail=15 (tentes=30)) : macrotrends : 3 x HTTP 403 d'affilee (defi anti-robot Cloudflare « Just a moment ») -> US abandonne p"
+    "why": "[ALERTE] RIEN COLLECTE : ok=0 kept=0 fail=15 (tentes=15) ; tradfi_hist_cache.json NON reecrit, updated reste '2026-12-29 14:46', donnees du 2026-09-11 ; causes : macrotrends : 1 x HTTP 403 et AUCUNE r"
    }
   ]
  },
- "updated": "2026-12-29T14:46:52Z"
+ "updated": "2026-12-29T20:49:51Z"
 }
