@@ -16,6 +16,7 @@ Run manually: python3 fetch_l1_valuation.py [--force]
 """
 import calendar
 import json
+from urllib.parse import quote
 import struct
 import re
 import sys
@@ -110,10 +111,29 @@ def fetch_coingecko():
            f"?vs_currency=usd&ids={ids}"
            "&order=market_cap_desc&per_page=50&page=1"
            "&sparkline=false&price_change_percentage=24h,7d,30d")
-    try:
-        data = http_get_json(url)
-    except (URLError, HTTPError) as e:
-        sys.stderr.write(f"[L1] CoinGecko error: {e}\n")
+    # ⚠ LE GRATUIT DE COINGECKO EST PARTAGÉ par tous les collecteurs du Mac. Au réveil,
+    # launchd relance d'un coup les passages manqués : CoinGecko répond 429 et ce
+    # collecteur, qui n'essayait qu'une fois, gardait le cache de la veille — le
+    # 15/10/2026 à 11 h 25, la page affichait encore les cours de 22 h 34. On réessaie
+    # deux fois après une pause (Retry-After s'il est donné, 120 s au plus).
+    data = None
+    for pause in (45, 90, None):
+        try:
+            data = http_get_json(url)
+            break
+        except HTTPError as e:
+            sys.stderr.write(f"[L1] CoinGecko error: {e}\n")
+            if e.code != 429 or pause is None:
+                return {}
+            try:
+                ra = int(e.headers.get("Retry-After") or 0)
+            except (TypeError, ValueError):
+                ra = 0
+            time.sleep(min(120, max(pause, ra)))
+        except URLError as e:
+            sys.stderr.write(f"[L1] CoinGecko error: {e}\n")
+            return {}
+    if data is None:
         return {}
 
     out = {}
@@ -132,6 +152,69 @@ def fetch_coingecko():
             "chg_30d":      coin.get("price_change_percentage_30d_in_currency"),
             "volume_24h":   coin.get("total_volume"),
             "image":        coin.get("image"),
+        }
+    return out
+
+
+# Symboles des carnets Binance (USDT ≈ USD) ; plusieurs candidats quand un jeton a
+# changé de nom chez Binance (TON coté GRAMUSDT en 2026). HYPE : la bourse Hyperliquid.
+REPLI_BINANCE = {
+    "BTC": ["BTCUSDT"], "ETH": ["ETHUSDT"], "SOL": ["SOLUSDT"], "BNB": ["BNBUSDT"],
+    "XRP": ["XRPUSDT"], "ADA": ["ADAUSDT"], "AVAX": ["AVAXUSDT"], "DOT": ["DOTUSDT"],
+    "NEAR": ["NEARUSDT"], "SUI": ["SUIUSDT"], "APT": ["APTUSDT"], "TON": ["GRAMUSDT", "TONUSDT"],
+    "TRX": ["TRXUSDT"], "TAO": ["TAOUSDT"],
+}
+
+
+def prix_de_repli(prev_tokens):
+    """Quand CoinGecko se tait malgré les nouvelles tentatives, la capitalisation se
+    refait à l'offre déjà connue (elle bouge de quelques pour mille par jour) et au
+    cours frais d'un carnet public sans clé : Binance pour quatorze jetons,
+    Hyperliquid pour HYPE. Un cours qui s'écarte de plus de 40 % du dernier cours
+    CoinGecko est écarté (un autre jeton sous le même symbole plutôt qu'un vrai
+    mouvement). Même format que fetch_coingecko, chaque entrée marquée `repli`."""
+    # ⚠ Une paire FERMÉE garde son dernier cours : TONUSDT, arrêtée le 06/10/2026 au
+    # changement de nom (GRAMUSDT), affichait encore 1,60 $ pour 1,35 $ réels (+18 %,
+    # sous le seuil des 40 %). On ne prend qu'une paire qui a coté dans les 3 dernières heures.
+    cours = {}
+    try:
+        syms = sorted({x for l in REPLI_BINANCE.values() for x in l})
+        u = "https://api.binance.com/api/v3/ticker/24hr?symbols=" + quote(json.dumps(syms, separators=(",", ":")))
+        limite = (time.time() - 3 * 3600) * 1000
+        for x in http_get_json(u, timeout=25):
+            try:
+                if float(x.get("closeTime") or 0) >= limite and float(x.get("count") or 0) > 0:
+                    cours[x.get("symbol")] = float(x.get("lastPrice"))
+            except (TypeError, ValueError):
+                pass
+    except Exception as e:
+        sys.stderr.write(f"[L1] repli Binance : {e}\n")
+    hype = None
+    try:
+        req = Request("https://api.hyperliquid.xyz/info", data=json.dumps({"type": "allMids"}).encode(),
+                      headers={"Content-Type": "application/json", "User-Agent": UA})
+        with urlopen(req, timeout=20) as r:
+            hype = float(json.loads(r.read().decode("utf-8")).get("HYPE"))
+    except Exception as e:
+        sys.stderr.write(f"[L1] repli Hyperliquid : {e}\n")
+    out = {}
+    for tok, cg_id, _dl, _nom in TOKENS:
+        prev = prev_tokens.get(tok) or {}
+        p0, circ = prev.get("price_usd"), prev.get("circ_supply")
+        if not p0 or not circ:
+            continue
+        p1 = hype if tok == "HYPE" else next((cours[x] for x in REPLI_BINANCE.get(tok, []) if cours.get(x)), None)
+        if not p1 or abs(p1 / p0 - 1) > 0.40:
+            continue
+        r = p1 / p0
+        out[cg_id] = {
+            "price_usd": p1, "mcap_usd": circ * p1,
+            "fdv_usd": ((prev.get("fdv_b") or 0) * 1e9 * r) or circ * p1,
+            "circ_supply": circ, "total_supply": prev.get("total_supply"),
+            "ath": prev.get("ath"), "ath_chg_pct": ((p1 / prev["ath"] - 1) * 100) if prev.get("ath") else None,
+            "chg_24h": None, "chg_7d": None, "chg_30d": None,
+            "volume_24h": ((prev.get("volume_24h_b") or 0) * 1e9) or None,
+            "image": prev.get("logo"), "repli": "Hyperliquid" if tok == "HYPE" else "Binance",
         }
     return out
 
@@ -1637,6 +1720,12 @@ def main():
     prev_tokens = prev_cache.get("tokens", {}) if isinstance(prev_cache, dict) else {}
 
     cg_data = fetch_coingecko()
+    repli = False
+    if len([v for v in cg_data.values() if v.get("mcap_usd")]) < 10:
+        rp = prix_de_repli(prev_tokens)
+        if len(rp) >= 10:
+            sys.stderr.write(f"[L1] CoinGecko muet : capitalisations refaites sur l'offre connue et {len(rp)} cours de repli\n")
+            cg_data, repli = rp, True
     tvl_data = fetch_defillama_tvl()
 
     tokens_out = {}
@@ -1804,6 +1893,7 @@ def main():
     payload = {
         "updated":  maintenant.strftime("%d/%m/%Y %H:%M"),
         "updated_iso": maintenant.isoformat(),
+        "cours_de_repli": repli,
         "updated_unix": int(time.time()),
         "universe": [t[0] for t in TOKENS],
         "staking_snapshot_date": STAKING_SNAPSHOT_DATE,

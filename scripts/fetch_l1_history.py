@@ -19,6 +19,7 @@ Run manually: python3 fetch_l1_history.py [--force] [--daily]
 Run by launchd (scf.l1history) daily.
 """
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -26,13 +27,18 @@ from datetime import datetime, timezone
 from urllib.request import urlopen, Request
 from urllib.error import URLError, HTTPError
 
-CACHE_DIR = Path.home() / "Library" / "Caches" / "site_crypto_finance"
+# SCF_CACHE_DIR permet de rediriger l'écriture (test à blanc depuis le PC avant
+# d'installer le résultat dans le cache partagé). Défaut = chemin Mac historique.
+CACHE_DIR = Path(os.environ.get(
+    "SCF_CACHE_DIR", str(Path.home() / "Library" / "Caches" / "site_crypto_finance")))
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 HIST_JSON = CACHE_DIR / "l1_history_cache.json"
 HIST_JS   = CACHE_DIR / "l1_history_cache.js"
 LIVE_JSON = CACHE_DIR / "l1_valuation_cache.json"
 HIST_MAX_HOURS = 24
 HIST_DAYS = 2200   # ~6 ans de fenêtre demandée à Yahoo (interval=1d)
+MIN_HIST_ROWS = 30 # en-deçà, on considère le symbole Yahoo comme vidé/renuméroté
+MAX_STALE_DAYS = 7 # au-delà, la série est gelée : on la refuse même si le prix colle
 
 # Hard launch dates — on filtre tout point antérieur (garde-fou anti-données
 # pré-listing bogues que Yahoo peut renvoyer pour un ticker numéroté réutilisé).
@@ -61,7 +67,15 @@ TOKENS = [
     ("NEAR", "NEAR-USD",       "Near",            "NEAR Protocol"),
     ("SUI",  "SUI20947-USD",   "Sui",             "Sui"),
     ("APT",  "APT21794-USD",   "Aptos",           "Aptos"),
-    ("TON",  "TON11419-USD",   "TON",             "Toncoin"),
+    # Toncoin, 3 impasses vérifiées le 2026-08-27 :
+    #   TON11419-USD  → 2 closes exploitables (Yahoo a vidé le ticker numéroté)
+    #   TONCOIN-USD   → série GELÉE au 2022-10-09 ; son dernier close (1.32 $) est
+    #                   proche du prix actuel, donc la garde anti-collision la
+    #                   laissait passer : d'où la garde de fraîcheur ajoutée plus bas
+    #   TON-USD       → collision, autre token à ~0.006 $
+    # GRAM-USD ("Gram, prev. Toncoin") est la seule série vivante : 863 closes,
+    # 2024-03 → aujourd'hui, dernier close aligné sur le prix live.
+    ("TON",  "GRAM-USD",       "TON",             "Toncoin"),
     ("TRX",  "TRX-USD",        "Tron",            "TRON"),
     ("HYPE", "HYPE32196-USD",  "hyperliquid-l1",  "Hyperliquid"),
     ("TAO",  "TAO22974-USD",   "Bittensor",       "Bittensor"),
@@ -102,30 +116,45 @@ def http_get_json(url, timeout=30, retries=4):
 # Yahoo bloque requests/urllib stdlib (429) depuis mai 2026 ; curl_cffi
 # impersonate=chrome120 obligatoire (cf. project_yahoo_curl_cffi_required).
 
-def _yf_chart_daily(sess, yf_sym, p1, p2):
-    """Yahoo v8 chart → [(ts_ms, close, volume_usd), ...] daily, ou []."""
+def _yf_chart_daily(sess, yf_sym, p1, p2, retries=4):
+    """Yahoo v8 chart → [(ts_ms, close, volume_usd), ...] daily, ou [].
+
+    Retry exponentiel obligatoire : au réveil de launchd, le réseau n'est pas
+    toujours prêt. Sans retry, les premiers tokens de la boucle échouent en
+    quelques secondes et repartent vides — c'est ce qui a vidé 13 tokens sur 15
+    du cache le 2026-08-27 (BTC…TRX perdus, HYPE/TAO sauvés parce qu'ils passent
+    en dernier, une fois le réseau monté).
+    Une réponse VALIDE mais vide (symbole mort) n'est pas retentée.
+    """
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{yf_sym}"
            f"?period1={p1}&period2={p2}&interval=1d")
-    try:
-        r = sess.get(url, timeout=25)
-        res = (r.json().get("chart", {}).get("result") or [None])[0]
-        if not res or not res.get("timestamp"):
-            return []
-        ts = res["timestamp"]
-        q  = (res.get("indicators", {}).get("quote", [{}])[0] or {})
-        closes = q.get("close", []) or []
-        vols   = q.get("volume", []) or []
-        rows = []
-        for i, t in enumerate(ts):
-            c = closes[i] if i < len(closes) else None
-            if c is None or c <= 0:
-                continue
-            v = vols[i] if i < len(vols) else None
-            rows.append((int(t) * 1000, float(c), float(v) if v else 0.0))
-        return rows
-    except Exception as e:
-        sys.stderr.write(f"[HIST] Yahoo chart {yf_sym}: {e}\n")
-        return []
+    last_err = None
+    for attempt in range(retries):
+        try:
+            r = sess.get(url, timeout=25)
+            if r.status_code == 429 or r.status_code >= 500:
+                raise RuntimeError(f"HTTP {r.status_code}")
+            res = (r.json().get("chart", {}).get("result") or [None])[0]
+            if not res or not res.get("timestamp"):
+                return []           # symbole sans données : inutile de réessayer
+            ts = res["timestamp"]
+            q  = (res.get("indicators", {}).get("quote", [{}])[0] or {})
+            closes = q.get("close", []) or []
+            vols   = q.get("volume", []) or []
+            rows = []
+            for i, t in enumerate(ts):
+                c = closes[i] if i < len(closes) else None
+                if c is None or c <= 0:
+                    continue
+                v = vols[i] if i < len(vols) else None
+                rows.append((int(t) * 1000, float(c), float(v) if v else 0.0))
+            return rows
+        except Exception as e:
+            last_err = e
+            if attempt < retries - 1:
+                time.sleep(2 ** attempt + 1)     # 2s, 3s, 5s → couvre ~10 s de réseau absent
+    sys.stderr.write(f"[HIST] Yahoo chart {yf_sym}: {last_err} (après {retries} essais)\n")
+    return []
 
 
 def _yf_search_usd(sess, name):
@@ -156,14 +185,38 @@ def fetch_yahoo_histoday(sess, yf_sym, name, ref_price, p1, p2):
     rows = [(ts_ms, close, volume_usd), ...]  — même forme que l'ancien fetcher CC.
     """
     tried = []
+    best = [None, None]      # (rows, symbole) — on garde la série la PLUS LONGUE valide
+
+    def consider(rows, cand):
+        if not rows:
+            return
+        if ref_price is not None and not price_ok(rows[-1][1], ref_price):
+            return
+        # Garde de FRAÎCHEUR : price_ok ne compare qu'une valeur, jamais une date.
+        # Une série gelée dont le dernier close ressemble au prix du jour passait
+        # la garde et injectait un historique mort (cas TONCOIN-USD, arrêté en
+        # 2022-10 avec un dernier close à 1.32 $ pour un TON à 1.41 $ aujourd'hui).
+        age_days = (time.time() * 1000 - rows[-1][0]) / 86_400_000
+        if age_days > MAX_STALE_DAYS:
+            sys.stderr.write(f"[HIST] {cand}: série gelée ({age_days:.0f} j sans point) — écartée\n")
+            return
+        if best[0] is None or len(rows) > len(best[0]):
+            best[0], best[1] = rows, cand
+
     for cand in (yf_sym,):
         if not cand or cand in tried:
             continue
         tried.append(cand)
-        rows = _yf_chart_daily(sess, cand, p1, p2)
-        if rows and (ref_price is None or price_ok(rows[-1][1], ref_price)):
-            return rows, cand
+        consider(_yf_chart_daily(sess, cand, p1, p2), cand)
         time.sleep(0.12)
+
+    # Une série valide mais ANORMALEMENT COURTE est le symptôme d'un symbole que
+    # Yahoo a vidé ou renuméroté (cas TON11419-USD : 2 closes exploitables alors
+    # que le token cote depuis 2021). L'ancienne version acceptait ces 2 points
+    # sans broncher, et le token se retrouvait absent des graphiques.
+    if best[0] is not None and len(best[0]) >= MIN_HIST_ROWS:
+        return best[0], best[1]
+
     # Fallback : recherche Yahoo par nom (uniquement si on a un prix de référence
     # pour valider qu'on n'attrape pas une collision).
     if ref_price:
@@ -171,11 +224,14 @@ def fetch_yahoo_histoday(sess, yf_sym, name, ref_price, p1, p2):
             if cand in tried:
                 continue
             tried.append(cand)
-            rows = _yf_chart_daily(sess, cand, p1, p2)
-            if rows and price_ok(rows[-1][1], ref_price):
-                sys.stderr.write(f"[HIST] {name}: fallback search → {cand}\n")
-                return rows, cand
+            consider(_yf_chart_daily(sess, cand, p1, p2), cand)
             time.sleep(0.12)
+
+    if best[0] is not None:
+        if best[1] != yf_sym:
+            sys.stderr.write(f"[HIST] {name}: fallback search → {best[1]} "
+                             f"({len(best[0])} pts)\n")
+        return best[0], best[1]
     return None, None
 
 
@@ -224,18 +280,71 @@ def daily_series(series, value_index=1):
 
 
 def load_live_supply():
-    """Return (supply_map, price_map) from the live valuation cache (if available).
-    supply_map = {token: circ_supply} ; price_map = {token: price_usd} (réf garde anti-collision)."""
+    """Return (supply_map, price_map, cg_map) from the live valuation cache.
+    supply_map = {token: circ_supply} ; price_map = {token: price_usd} (réf garde
+    anti-collision) ; cg_map = {token: coingecko_id} (contre-expertise DefiLlama)."""
     if not LIVE_JSON.exists():
-        return {}, {}
+        return {}, {}, {}
     try:
         data = json.loads(LIVE_JSON.read_text())
         toks = data.get("tokens", {})
         supply = {tok: v.get("circ_supply") for tok, v in toks.items()}
         price  = {tok: v.get("price_usd") for tok, v in toks.items()}
-        return supply, price
+        cg     = {tok: v.get("coingecko_id") for tok, v in toks.items()}
+        return supply, price, cg
     except Exception:
-        return {}, {}
+        return {}, {}, {}
+
+
+# ─── DefiLlama coins : contre-expertise et source de repli ───────────────────
+# Gratuit, sans clé, déjà utilisé pour le TVL. Sert à deux choses :
+#   1) vérifier que le point le PLUS ANCIEN d'une série Yahoo est bien le bon token
+#   2) fournir l'historique de remplacement quand ce n'est pas le cas
+
+def llama_price_at(cg_id, ts_sec):
+    """Prix DefiLlama d'un coin à une date donnée, ou None."""
+    try:
+        d = http_get_json(f"https://coins.llama.fi/prices/historical/{int(ts_sec)}/"
+                          f"coingecko:{cg_id}?searchWidth=12h")
+        for v in (d.get("coins") or {}).values():
+            if v.get("price"):
+                return float(v["price"])
+    except Exception as e:
+        sys.stderr.write(f"[HIST] DefiLlama prix {cg_id}: {e}\n")
+    return None
+
+
+def fetch_llama_daily(cg_id, p1, p2):
+    """Historique journalier DefiLlama, paginé (500 points par requête).
+    Renvoie [(ts_ms, prix, 0.0)] — cette source ne fournit pas de volume."""
+    out, start, tours = [], int(p1), 0
+    while start < p2 and tours < 12:
+        tours += 1
+        try:
+            d = http_get_json(f"https://coins.llama.fi/chart/coingecko:{cg_id}"
+                              f"?start={start}&span=500&period=1d")
+        except Exception:
+            break
+        pts = []
+        for v in (d.get("coins") or {}).values():
+            pts = v.get("prices") or []
+        if not pts:
+            break
+        for p in pts:
+            if p.get("price"):
+                out.append((int(p["timestamp"]) * 1000, float(p["price"]), 0.0))
+        nxt = int(pts[-1]["timestamp"]) + 86400
+        if nxt <= start:
+            break
+        start = nxt
+        time.sleep(0.15)
+    vus, res = set(), []
+    for r in sorted(out):                       # un seul point par jour
+        j = r[0] // 86400000
+        if j not in vus:
+            vus.add(j)
+            res.append(r)
+    return res
 
 
 def is_fresh():
@@ -264,19 +373,41 @@ def main():
     sess = creq.Session(impersonate="chrome120")
     p2 = int(time.time())
     p1 = p2 - HIST_DAYS * 86400
-    supply_map, price_map = load_live_supply()
+    supply_map, price_map, cg_map = load_live_supply()
+
+    # Cache précédent : un token qui échoue aujourd'hui garde son historique de la
+    # veille au lieu d'être écrasé par une entrée vide. Une panne réseau passagère
+    # ne doit jamais détruire des années de série.
+    PREV = {}
+    if HIST_JSON.exists():
+        try:
+            PREV = (json.loads(HIST_JSON.read_text(encoding="utf-8")) or {}).get("tokens", {}) or {}
+        except Exception as e:
+            sys.stderr.write(f"[HIST] cache précédent illisible ({e}) — reprise à zéro.\n")
+    carried = []
     out = {}
 
     for tok, yf_sym, dl_chain, name in TOKENS:
         sys.stderr.write(f"[HIST] {tok} (YF={yf_sym}, DL={dl_chain})... ")
 
+        def keep_previous(raison):
+            """Échec de collecte : on conserve l'entrée de la veille si elle est utilisable."""
+            prev = PREV.get(tok) or {}
+            if len(prev.get("price_history") or []) > 10:
+                out[tok] = dict(prev, carried_over=True)
+                carried.append(tok)
+                sys.stderr.write(f"{raison} → cache précédent conservé "
+                                 f"({len(prev.get('price_history'))} pts)\n")
+            else:
+                out[tok] = {"token": tok, "mcap_history": [], "price_history": [],
+                            "volume_history": [], "tvl_history": [], "inception_iso": None,
+                            "source_cc": "unavailable", "source_tvl": "unavailable"}
+                sys.stderr.write(f"{raison} (aucun historique antérieur)\n")
+
         ref = price_map.get(tok)
         raw, sym_used = fetch_yahoo_histoday(sess, yf_sym, name, ref, p1, p2)
         if raw is None:
-            sys.stderr.write("no Yahoo data\n")
-            out[tok] = {"token": tok, "mcap_history": [], "price_history": [],
-                        "volume_history": [], "tvl_history": [], "inception_iso": None,
-                        "source_cc": "unavailable", "source_tvl": "unavailable"}
+            keep_previous("no Yahoo data")
             continue
 
         # Filtre anti pré-listing (ticker numéroté réutilisé)
@@ -284,8 +415,26 @@ def main():
         if launch_ms:
             raw = [r for r in raw if r[0] >= launch_ms]
             if not raw:
-                sys.stderr.write("no post-launch data\n")
+                keep_previous("no post-launch data")
                 continue
+
+        # CONTRE-EXPERTISE du point le PLUS ANCIEN. price_ok ne valide que le point
+        # le plus RÉCENT — bon par construction même sur un ticker recyclé. Un ticker
+        # réutilisé (GRAM-USD : l'ancien token Gram à 0.02 $ jusqu'en 2024, Toncoin
+        # à 3 $ ensuite) ne se voit QUE par le vieux bout de la série.
+        cg = cg_map.get(tok)
+        if cg and raw:
+            vieux = llama_price_at(cg, raw[0][0] // 1000)
+            if vieux and not (1 / 3 <= raw[0][1] / vieux <= 3):
+                sys.stderr.write(f"série suspecte ({raw[0][1]:.4g} $ contre {vieux:.4g} $ "
+                                 f"chez DefiLlama au 1er point) → bascule DefiLlama... ")
+                alt = fetch_llama_daily(cg, p1, p2)
+                if launch_ms:
+                    alt = [r for r in alt if r[0] >= launch_ms]
+                if len(alt) >= MIN_HIST_ROWS:
+                    raw, sym_used = alt, f"DefiLlama coingecko:{cg}"
+                else:
+                    sys.stderr.write("(repli DefiLlama insuffisant, on garde Yahoo) ")
 
         # MCap = price × circ_supply courant (proxy ; les variations de supply
         # historiques restent faibles → fidèle à ~5-10% pour la tendance).
@@ -328,7 +477,8 @@ def main():
             "volume_history": entry_volume,
             "tvl_history":    entry_tvl,
             "inception_iso":  inception,
-            "source_cc":      f"Yahoo Finance chart {sym_used}",
+            "source_cc":      (str(sym_used) if str(sym_used).startswith("DefiLlama")
+                               else f"Yahoo Finance chart {sym_used}"),
             "source_tvl":     f"defillama.com historicalChainTvl/{dl_chain}" if tvl_raw else "unavailable",
         }
 
@@ -337,6 +487,7 @@ def main():
     payload = {
         "tokens":      out,
         "universe":    [t[0] for t in TOKENS],
+        "carried_over": carried,   # tokens repris du cache précédent (collecte du jour KO)
         "updated":     datetime.now().strftime("%d/%m/%Y %H:%M"),
         "updated_iso": datetime.now().isoformat(),
         "granularity": "daily" if keep_daily else "weekly (downsampled)",
@@ -352,12 +503,14 @@ def main():
     # (price vient de Yahoo et ne dépend pas du cache valuation, contrairement à mcap).
     n_price = sum(1 for v in out.values() if len(v.get("price_history", [])) > 10)
     n_complete = sum(1 for v in out.values() if len(v.get("mcap_history", [])) > 10)
+    prev_price = sum(1 for v in PREV.values() if len(v.get("price_history") or []) > 10)
 
-    # Si TOUT a échoué (DNS down au réveil launchd, Yahoo 429, etc.), ne pas écraser
-    # un cache valide existant par un payload vide — on garde l'ancien.
-    if n_price == 0 and HIST_JSON.exists() and HIST_JSON.stat().st_size > 50_000:
-        sys.stderr.write(f"[HIST] ABORT write: 0/{len(TOKENS)} tokens fetched and existing cache is non-empty. "
-                         f"Keeping previous cache intact.\n")
+    # Régression de couverture = on n'écrit pas. L'ancien garde-fou ne se déclenchait
+    # qu'à 0/15 : le 2026-08-27, 2/15 tokens ont suffi à écraser un cache complet.
+    # Toute perte nette de couverture est désormais bloquante.
+    if n_price < prev_price and HIST_JSON.exists():
+        sys.stderr.write(f"[HIST] ABORT write: couverture en recul ({n_price}/{len(TOKENS)} "
+                         f"contre {prev_price} dans le cache actuel). Cache précédent conservé.\n")
         sys.exit(2)
 
     with open(HIST_JSON, "w", encoding="utf-8") as f:
@@ -369,7 +522,9 @@ def main():
     sys.stderr.write(f"[HIST] Wrote {HIST_JS}\n")
 
     sys.stderr.write(f"[HIST] Done: {n_price}/{len(TOKENS)} tokens with price, "
-                     f"{n_complete}/{len(TOKENS)} with mcap\n")
+                     f"{n_complete}/{len(TOKENS)} with mcap"
+                     + (f", {len(carried)} repris du cache précédent ({','.join(carried)})"
+                        if carried else "") + "\n")
 
 
 if __name__ == "__main__":

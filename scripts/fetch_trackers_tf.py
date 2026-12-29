@@ -694,6 +694,19 @@ def process_universe(name, cache_path, is_crypto, bench_sym, bench_label, stem):
         except Exception:
             pass
 
+    # SYMBOLES VÉRIFIÉS (26/12/2026) : crypto_cours_long a contrôlé chaque symbole Yahoo contre les cours CoinGecko.
+    # Le deviner (« SUI-USD ») donne pour 65 jetons sur 250 un AUTRE actif du même sigle ; l'ancienne table
+    # yf_crypto_symbol_map n'a plus de producteur et n'existe pas sur le Mac du 26/12.
+    if is_crypto:
+        for base in (CACHE_DIR, DESKTOP):
+            try:
+                s = (base / "crypto_cours_long.js").read_text(encoding="utf-8")
+                long_ = json.loads(s[s.index("{"):s.rindex("}") + 1])
+                symmap.update({k: v["symbole_yahoo"] for k, v in long_["jetons"].items() if v.get("symbole_yahoo")})
+                break
+            except Exception as e:
+                print(f"[warn] symboles vérifiés illisibles ({base}) : {e}", file=sys.stderr)
+
     keymap = resolve_symbols(narratives, is_crypto, symmap)
     symbols = sorted(set(keymap.values()) | {bench_sym})
     print(f"\n═══ {name} · {len(narratives)} narratifs · {len(keymap)} constituants "
@@ -703,6 +716,20 @@ def process_universe(name, cache_path, is_crypto, bench_sym, bench_label, stem):
                          DEEP_HOURLY_RANGE, DEEP_HOURLY_TTL_H, "1h", f"{name}/1h")
     daily = build_store(symbols, CACHE_DIR / f"tf_bars_daily_{stem}.json",
                         DEEP_DAILY_RANGE, DEEP_DAILY_TTL_H, "1d", f"{name}/1d")
+
+    # HOMONYMES (26/12/2026) : un symbole Yahoo dont le cours n'a rien à voir avec celui de CoinGecko est un autre
+    # actif. Il sort — une case vide vaut mieux qu'une performance empruntée.
+    if is_crypto:
+        prix = {asset_key(t, True): t.get("price") for n in narratives for t in n.get("tokens") or []
+                if not t.get("is_stock")}
+        faux = []
+        for k, y in list(keymap.items()):
+            b, p = (daily.get(y) or {}).get("bars") or [], prix.get(k)
+            if b and p and not 0.6 < float(b[-1][-1]) / float(p) < 1.67:
+                faux.append(f"{k} ({y})")
+                del keymap[k]
+        if faux:
+            print(f"[{name}] {len(faux)} homonymes écartés : {', '.join(faux)}")
 
     offsets = {s: (d.get("meta") or {}).get("gmtoffset", 0) for s, d in hourly.items()}
     for s, d in daily.items():
@@ -1214,6 +1241,16 @@ def compute_breadth_history(narratives, keymap, metric_bars, tf, n_back, is_cryp
     return out
 
 def publish(payload, stem, js_var):
+    # JAMAIS DU VIDE PAR-DESSUS DU BON (26/12/2026) : 17 actifs publiés au lieu de 167, la liste source étant
+    # elle-même amputée faute de réseau. Sous 60 % des actifs déjà publiés, rien n'est écrit.
+    n = len((payload.get("assets") or {}).get("1d") or {})
+    for base in (CACHE_DIR, DESKTOP):
+        try:
+            avant = len(json.load(open(base / f"{stem}.json", encoding="utf-8"))["assets"]["1d"])
+        except Exception:
+            continue
+        if n < 0.6 * avant:
+            raise RuntimeError(f"{n} actifs contre {avant} déjà publiés : collecte ratée, rien écrit")
     for base in (CACHE_DIR, DESKTOP):
         if not base.exists():
             continue

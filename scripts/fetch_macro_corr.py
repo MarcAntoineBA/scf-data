@@ -8,7 +8,8 @@ Sources :
 Écrit dans ~/Library/Caches/site_crypto_finance/macro_corr_cache.json
 Injecte dans Correlations_Macro_Crypto.html via markers __MACRO_DATA_LIVE__ (tolérant TCC).
 """
-import json, sys, warnings, re, urllib.request, csv, io, time
+import os
+import json, os, shutil, sys, warnings, re, urllib.request, csv, io, time
 from pathlib import Path
 from datetime import datetime, timedelta
 
@@ -264,6 +265,21 @@ def fetch():
     data["m2"] = m2
     sys.stderr.write(f'  M2: {len(m2)} pts\n')
 
+    # JAMAIS DU VIDE PAR-DESSUS DU BON (26/12/2026) : si AUCUNE série cœur n'est arrivée, c'est le réseau.
+    # On n'écrit rien (réécrire la réserve sous la date du jour mentirait sur la fraîcheur) ; si le cache
+    # lui-même est vide (Mac neuf, 26/12), on y remet la dernière bonne version avec SA date.
+    if not any(len(data.get(k) or []) > 50 for k in CORE_KEYS):
+        ici = _load_data(CACHE_FILE)
+        if not all(len(ici.get(k) or []) > 50 for k in CORE_KEYS):
+            for secours in (HTML_FILE.with_name(CACHE_FILE.name), LASTGOOD_FILE):
+                bon = _load_data(secours)
+                if all(len(bon.get(k) or []) > 50 for k in CORE_KEYS):
+                    shutil.copy2(secours, CACHE_FILE)
+                    sys.stderr.write(f'[Macro Corr] cache vide : {secours} remis en place\n')
+                    break
+        sys.stderr.write('[Macro Corr] aucune série cœur reçue : collecte ratée, rien écrit\n')
+        sys.exit(1)
+
     # ── PRÉSERVATION via store DURABLE « last-known-good » ────────────────────
     # L'ancien garde-fou lisait le cache LIVE (qui pouvait lui-même être vide →
     # une série tombée à 0 ne se relevait jamais). On lit désormais un fichier
@@ -294,8 +310,10 @@ def fetch():
 
     # Persister le store durable (uniquement des séries valides).
     try:
-        with open(LASTGOOD_FILE, 'w') as f:
+        _tmp = f"{LASTGOOD_FILE}.{os.getpid()}.tmp"
+        with open(_tmp, 'w') as f:
             json.dump({"updated": datetime.now().isoformat(), "data": lastgood}, f)
+        os.replace(_tmp, LASTGOOD_FILE)
     except Exception as _e:
         sys.stderr.write(f'[Macro Corr] écriture last-good KO: {_e}\n')
 
@@ -315,8 +333,12 @@ def fetch():
         }
     }
 
-    with open(CACHE_FILE, 'w') as f:
+    # écriture ATOMIQUE (15/10 : deux passages simultanés ont laissé un « } » en trop en fin de fichier →
+    # JSON illisible, rotation des capitaux et statistiques empiriques du BTC absentes du rapport)
+    _tmp = f"{CACHE_FILE}.{os.getpid()}.tmp"
+    with open(_tmp, 'w') as f:
         json.dump(payload, f)
+    os.replace(_tmp, CACHE_FILE)
     total = sum(len(v) for v in data.values())
     sys.stderr.write(f'[Macro Corr] Wrote {len(data)} series, {total} total pts to {CACHE_FILE}\n')
 

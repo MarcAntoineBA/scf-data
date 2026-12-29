@@ -6,7 +6,9 @@ import os
 import feedparser
 import json, sys, re, time
 from pathlib import Path
-from datetime import datetime
+import calendar
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 CACHE_DIR = Path.home() / "Library" / "Caches" / "site_crypto_finance"
@@ -82,27 +84,98 @@ def _entry_image(e):
 
 
 def _entry_ts(e):
+    # feedparser rend des struct_time en UTC : calendar.timegm, pas time.mktime
+    # (qui les lisait comme de l'heure LOCALE, décalage de 1-2 h ; sans effet sur
+    # le tri tant que toutes les dépêches passaient par là, mais faux dès qu'on
+    # compare à une heure réelle — ce que fait `date_publication`).
     for k in ("published_parsed", "updated_parsed", "created_parsed"):
         v = getattr(e, k, None)
         if v:
             try:
-                return time.mktime(v)
+                return calendar.timegm(v)
             except Exception:
                 pass
     return 0
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+#  DATE DE PUBLICATION RÉELLE (audit du 24/09/2026)
+# ──────────────────────────────────────────────────────────────────────────────
+#  The Defiant sert certaines entrées avec un <pubDate> égal à l'instant de la
+#  REQUÊTE (même seconde que l'en-tête HTTP Date et que <lastBuildDate>) : son CMS
+#  remplit « maintenant » quand l'article n'a pas de date. L'article
+#  « …brent-tops-106-hike-odds-reach-64-crypto-sells-off-sep-10-2026 » passait ainsi
+#  pour une dépêche du 24/09, et le rapport du matin la lisait comme fraîche.
+#  Règle : pubDate du flux si elle est réelle ; si elle tombe sur l'instant de la
+#  collecte (±2 s de l'en-tête Date du serveur, ±90 s de l'horloge locale à
+#  défaut), elle est rejetée ; on prend alors la date écrite dans l'adresse
+#  (« -sep-10-2026 »), au JOUR près ; sinon on laisse VIDE plutôt qu'inventer.
+_MOIS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7,
+         "aug": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dec": 12}
+_SLUG_DATE = re.compile(
+    r"-(jan|feb|mar|apr|may|jun|jul|aug|sept|sep|oct|nov|dec)-(\d{1,2})-(20\d{2})(?=$|[/?#.])",
+    re.I)
+_JOURS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_MOIS_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
+            "Nov", "Dec")
+
+
+def date_du_slug(link):
+    """(pubDate RFC 2822 à 00:00 GMT, ts) tirée de « -mon-dd-yyyy » en fin
+    d'adresse, ou ("", 0). L'heure n'est pas connue : le champ `pubDatePrecision`
+    = "jour" le dit à qui lit la dépêche."""
+    m = _SLUG_DATE.search((link or "").split("?")[0].rstrip("/"))
+    if not m:
+        return "", 0
+    try:
+        d = datetime(int(m.group(3)), _MOIS[m.group(1).lower()], int(m.group(2)),
+                     tzinfo=timezone.utc)
+    except ValueError:
+        return "", 0
+    pub = (f"{_JOURS[d.weekday()]}, {d.day:02d} {_MOIS_EN[d.month - 1]} "
+           f"{d.year} 00:00:00 GMT")
+    return pub, d.timestamp()
+
+
+def _instant_reponse(feed):
+    """Heure du serveur (en-tête HTTP Date) de la réponse du flux, ou None."""
+    h = getattr(feed, "headers", None) or {}
+    try:
+        v = h.get("date") or h.get("Date")
+        return parsedate_to_datetime(v).timestamp() if v else None
+    except Exception:
+        return None
+
+
+def date_publication(pub, ts, link, t_reponse=None, t_local=None):
+    """→ (pubDate, ts, origine) ; origine ∈ {"flux", "slug", ""}."""
+    t_local = time.time() if t_local is None else t_local
+    if pub and ts:
+        ref, tol = (t_reponse, 2) if t_reponse else (t_local, 90)
+        if abs(ts - ref) <= tol:
+            pub, ts = "", 0          # horodatée à la collecte : pas une date
+    if pub:
+        return pub, ts, "flux"
+    pub, ts = date_du_slug(link)
+    return (pub, ts, "slug") if pub else ("", 0, "")
+
+
 def fetch_one(url, name, pole):
     try:
         feed = feedparser.parse(url, request_headers={"User-Agent": UA})
-        items = []
+        t_rep, t_loc = _instant_reponse(feed), time.time()
+        items, rejetees = [], 0
         for e in feed.entries[:20]:
             title = (getattr(e, "title", "") or "").strip()
             if not title:
                 continue
             link = getattr(e, "link", "") or "#"
             pub = getattr(e, "published", "") or getattr(e, "updated", "") or ""
-            items.append({
+            pub_flux = pub
+            pub, ts, origine = date_publication(pub, _entry_ts(e), link, t_rep, t_loc)
+            if pub_flux and origine != "flux":
+                rejetees += 1
+            item = {
                 "title": title,
                 "link": link,
                 "pubDate": pub,
@@ -110,8 +183,14 @@ def fetch_one(url, name, pole):
                 "src": name,
                 "pole": pole,
                 "categories": "",
-                "_ts": _entry_ts(e),
-            })
+                "_ts": ts,
+            }
+            if origine == "slug":
+                item["pubDatePrecision"] = "jour"
+            items.append(item)
+        if rejetees:
+            sys.stderr.write(f"[{name}] {rejetees} date(s) = instant de collecte, "
+                             f"rejetée(s) (repli : adresse, sinon vide)\n")
         sys.stderr.write(f"[{name}] {len(items)} items\n")
         return items
     except Exception as exc:
@@ -194,6 +273,13 @@ def main():
     crypto = dedup_sort([i for i in all_items if i["pole"] == "crypto"])
     macro  = dedup_sort([i for i in all_items if i["pole"] == "macro"])
     all_d  = dedup_sort(all_items)
+
+    # JAMAIS DU VIDE PAR-DESSUS DU BON (26/12/2026) : le Mac sans réseau a publié une page News sans
+    # aucun article. Dix flux indépendants muets d'un coup, c'est le réseau, pas l'actualité.
+    if not crypto or not macro:
+        sys.stderr.write(f"[News] {len(crypto)} crypto + {len(macro)} macro : collecte ratée, "
+                         "la version précédente reste en place\n")
+        sys.exit(1)
 
     payload = {
         "crypto": crypto, "macro": macro, "all": all_d,

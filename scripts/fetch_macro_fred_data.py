@@ -777,10 +777,11 @@ def compute_yield_curve_proba(t10y3m_pairs, grid, t10y2y_pairs=None):
             spread_avg = sum(values_last_3m) / len(values_last_3m)
         else:
             spread_avg = cur
-        z = alpha + beta * spread_avg
-        # Probit : P = Phi(-z) dans la formulation Estrella-Mishkin
-        # (equivalent a 1 - Phi(z), i.e. si spread eleve => z positif => P faible)
-        p = 1 - norm_cdf(z)
+        # Probit Estrella-Mishkin : P = Phi(-alpha + beta * spread) = Phi(-0.5333 - 0.6330 * spread).
+        # CORRIGÉ le 14/10/2026 : l'ancien calcul (1 - Phi(alpha + beta * spread)) donnait Phi(-0.5333 + 0.6330 * spread),
+        # donc une probabilité qui MONTAIT avec la pente : 6,8 % en juin 2023 (courbe à -1,89) et 50 % en octobre 2026
+        # (courbe positive). Contrôle : spread +1 → ~12 %, 0 → ~30 %, -1 → ~55 % (voir la docstring).
+        p = norm_cdf(-alpha + beta * spread_avg)
         out.append({
             "date":            target.strftime("%Y-%m-%d"),
             "spread":          round(cur, 3),

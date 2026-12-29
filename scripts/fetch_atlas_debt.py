@@ -63,6 +63,10 @@ COUNTRIES = {
     "KOR": ("KR", "Corée du Sud", "Asie"),     "MEX": ("MX", "Mexique", "Amérique"),
     "NZL": ("NZ", "Nouvelle-Zélande", "Océanie"), "ISR": ("IL", "Israël", "Moyen-Orient"),
     "HUN": ("HU", "Hongrie", "Europe"),
+    # Chine : 2e économie mondiale, et le cas le plus parlant du tableau (dette qui
+    # grimpe, productivité de la dette au plancher, déficit large). Son 10 ans vient
+    # de TradingEconomics ; l'OCDE ne publie pas de série longue comparable.
+    "CHN": ("CN", "Chine", "Asie"),
 }
 
 # Maturité moyenne de la dette négociable (années) — sources DMO/OCDE, indicatif ~2024-2025.
@@ -71,6 +75,7 @@ AVG_MATURITY = {
     "USA": 6.0, "DEU": 6.9, "FRA": 8.6, "ITA": 7.8, "ESP": 8.0, "GBR": 14.0, "JPN": 9.4,
     "NLD": 8.9, "BEL": 10.7, "AUT": 11.0, "PRT": 7.5, "GRC": 19.0, "IRL": 10.0, "FIN": 7.5,
     "CAN": 6.5, "AUS": 7.0, "SWE": 6.0, "POL": 5.0, "KOR": 9.5, "MEX": 8.0, "HUN": 5.5,
+    "CHN": 7.5,
 }
 
 CUR_YEAR = 2026
@@ -88,6 +93,7 @@ TE_SLUG = {
     "CAN": "canada", "AUS": "australia", "CHE": "switzerland", "SWE": "sweden", "NOR": "norway",
     "DNK": "denmark", "POL": "poland", "CZE": "czech-republic", "KOR": "south-korea",
     "MEX": "mexico", "NZL": "new-zealand", "ISR": "israel", "HUN": "hungary",
+    "CHN": "china",
 }
 _MONTHS = {m: i + 1 for i, m in enumerate(
     ["January", "February", "March", "April", "May", "June", "July",
@@ -285,6 +291,127 @@ def pack_years(ym, rnd=r2):
     return {"s": y0, "v": v}
 
 
+# ── Marge de manœuvre de l'État : prélèvements obligatoires & productivité de la dette ──
+# Ces deux séries existent DÉJÀ dans atlas_detail_cache.json (fetch_atlas_detail.py), avec
+# une couverture 27/27 (taxrev) et 26/27 (mpd). On les LIT plutôt que de les recollecter :
+#   - pas d'appel réseau de plus, donc pas de nouveau point de panne dans ce fetcher ;
+#   - une seule définition sur tout le site (le même chiffre dans la carte et ici).
+# taxrev = impôts + cotisations sociales, TOUTES administrations (UNU-WIDER) — surtout PAS
+# les recettes de l'État central, qui rendent les pays fédéraux incomparables aux unitaires.
+DETAIL_CACHES = [
+    os.path.join(REPO, "atlas_detail_cache.json"),
+    os.path.join(HOME, "Library", "Caches", "site_crypto_finance", "atlas_detail_cache.json"),
+]
+
+
+# Âge maximal admis pour une série ANNUELLE avant de la déclarer « n.d. » plutôt que de
+# la faire passer pour actuelle. La Banque mondiale a cessé de publier le crédit privé de
+# plusieurs pays : sans cette règle, la Grèce afficherait une productivité de la dette de
+# 2018 et la Suisse de 2016, au milieu de chiffres du jour. Même règle que la vue carte.
+MAX_AGE = {"mpd": 6, "taxrev": 5}
+
+
+def _serie_last(h, key, cap=None, max_age=None):
+    """Dernière valeur non nulle d'une série {s, v} du cache détail -> (année, valeur).
+    Renvoie (None, None) si la dernière valeur connue est plus vieille que max_age."""
+    s = (h or {}).get(key)
+    if not isinstance(s, dict) or not s.get("v"):
+        return None, None
+    y0, v = s.get("s"), s["v"]
+    if y0 is None:
+        return None, None
+    for i in range(len(v) - 1, -1, -1):
+        if v[i] is None:
+            continue
+        y = y0 + i
+        if cap is not None and y > cap:
+            continue
+        if max_age is not None and (CUR_YEAR - y) > max_age:
+            return None, None
+        return y, float(v[i])
+    return None, None
+
+
+def _serie_avg3(h, key, cur=None):
+    """Moyenne des 3 dernières années (jusqu'à `cur` inclus) d'une série du cache détail.
+    Une croissance ou une inflation lue sur UNE année saute au gré des révisions du FMI ;
+    sur trois ans, le verdict d'un pays ne bascule pas pour un dixième de point."""
+    cur = CUR_YEAR if cur is None else cur
+    s = (h or {}).get(key)
+    if not isinstance(s, dict) or not s.get("v"):
+        return None
+    y0, v = s["s"], s["v"]
+    out = []
+    for y in range(cur - 2, cur + 1):
+        i = y - y0
+        if 0 <= i < len(v) and v[i] is not None:
+            out.append(float(v[i]))
+    return round(sum(out) / len(out), 2) if out else None
+
+
+def lire_detail():
+    """{a3: {"taxrev": (an, val), "mpd": (an, val)}} depuis le cache détail. {} si absent."""
+    for p in DETAIL_CACHES:
+        try:
+            with open(p, encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception:
+            continue
+        cs = (d or {}).get("countries") or {}
+        if not cs:
+            continue
+        out = {}
+        for a3, e in cs.items():
+            h = (e or {}).get("hist") or {}
+            tr_y, tr_v = _serie_last(h, "taxrev", max_age=MAX_AGE["taxrev"])
+            mp_y, mp_v = _serie_last(h, "mpd", max_age=MAX_AGE["mpd"])
+            # ⚠ `deflator` du cache détail est DÉJÀ un taux de variation annuel (%),
+            # pas un indice base 100 — contrairement à la série WEO NGDP_D. Le traiter
+            # comme un indice donnait des r−g absurdes (Finlande −111, Irlande +75).
+            out[a3] = {"taxrev": (tr_y, tr_v), "mpd": (mp_y, mp_v),
+                       "growth3": _serie_avg3(h, "growth"),
+                       "infl3": _serie_avg3(h, "deflator")}
+        if out:
+            print(f"   cache détail lu : {len(out)} pays (prélèvements / productivité de la dette)")
+            return out
+    sys.stderr.write("[WARN] atlas_detail_cache.json illisible — prélèvements obligatoires "
+                     "et productivité marginale de la dette absents de ce run\n")
+    return {}
+
+
+def wb_serie(indic, pays, depuis=1995):
+    """Série Banque mondiale {a3: {année: valeur}} pour une liste de pays.
+
+    Un seul appel pour tous les pays (l'API accepte les codes séparés par « ; »),
+    donc un seul point de panne au lieu de 28. Renvoie {} en cas d'échec : l'appelant
+    reprendra la valeur du cache précédent plutôt que d'écrire du vide (même règle que
+    _reprendre_weo — le DataMapper comme la Banque mondiale tombent régulièrement).
+    """
+    url = ("https://api.worldbank.org/v2/country/" + ";".join(pays) +
+           f"/indicator/{indic}?format=json&per_page=20000&date={depuis}:{CUR_YEAR}")
+    try:
+        r = _sess().get(url, timeout=90)
+        d = r.json()
+        rows = d[1] if (isinstance(d, list) and len(d) > 1) else None
+        if not rows:
+            sys.stderr.write(f"[WARN] Banque mondiale {indic} : réponse vide\n")
+            return {}
+        out = {}
+        for row in rows:
+            a3 = row.get("countryiso3code")
+            v = row.get("value")
+            if not a3 or v is None:
+                continue
+            try:
+                out.setdefault(a3, {})[int(row["date"])] = float(v)
+            except (TypeError, ValueError):
+                pass
+        return out
+    except Exception as e:
+        sys.stderr.write(f"[WARN] Banque mondiale {indic}: {e}\n")
+        return {}
+
+
 def fetch_bench():
     """Benchmarks quotidiens (US FRED DGS10, courbe AAA BCE) -> (bench, us_daily).
     bench=None si les DEUX sources échouent (l'appelant garde alors le bench précédent)."""
@@ -331,7 +458,8 @@ def _reprendre_weo(countries, prev):
     prev_c = (prev or {}).get("countries") or {}
     if not prev_c:
         return 0
-    champs = ("debt_gdp", "int_gdp", "cost_avg", "fiscal", "rollover_pct", "gfn_gdp")
+    champs = ("debt_gdp", "int_gdp", "cost_avg", "fiscal", "rollover_pct", "gfn_gdp",
+              "prim_bal", "growth", "taxrev", "mpd", "rmg", "gov_exp", "cons")
     repris, pays = 0, set()
     for a3, e in countries.items():
         p = prev_c.get(a3)
@@ -373,6 +501,9 @@ def build_full(prev):
                 y10[a3] = [[d, r2(v)] for d, v in sr if v is not None]
         time.sleep(0.2)
 
+    print("→ Prélèvements obligatoires & productivité de la dette (cache détail)…")
+    detail = lire_detail()
+
     print("→ Trajectoires FMI WEO (dette, intérêts, solde, croissance)…")
     weo_debt = imf_weo("GGXWDG_NGDP")       # dette brute %PIB
     weo_ie = imf_weo("ie")                    # intérêts %PIB (histoire)
@@ -380,6 +511,17 @@ def build_full(prev):
     weo_prim = imf_weo("GGXONLB_G01_GDP_PT") # solde primaire %PIB (→2031)
     weo_g = imf_weo("NGDP_RPCH")             # croissance réelle %
     weo_defl = imf_weo("NGDP_D")             # déflateur (pour croissance nominale) — best-effort
+    # Dépenses publiques totales en % du PIB. Code WEO « G_X_G01_GDP_PT » : c'est le
+    # pendant exact des recettes (GGR_G01_GDP_PT) et du solde (GGXCNL_NGDP) déjà
+    # utilisés — vérifié, recettes − dépenses redonne le solde au dixième près.
+    # ⚠ NE PAS prendre « exp » (même libellé côté FMI) : il s'arrête à l'année révolue,
+    # sans projection, donc la colonne serait vide pour l'année en cours.
+    weo_dep = imf_weo("G_X_G01_GDP_PT")      # dépenses publiques %PIB (→2031)
+
+    print("→ Consommation finale (Banque mondiale)…")
+    pays_l = list(COUNTRIES.keys())
+    wb_cons = wb_serie("NE.CON.TOTL.ZS", pays_l)   # ménages + administrations
+    wb_cons_m = wb_serie("NE.CON.PRVT.ZS", pays_l) # ménages seuls
 
     # Bund de référence pour les spreads (dernier mensuel commun)
     def latest_pair(a3):
@@ -412,9 +554,20 @@ def build_full(prev):
             # FRED muet pour ce pays (panne transitoire vécue le 2026-07-19) : on repart
             # de la série du cache précédent au lieu de perdre le pays.
             pyr = ((prev_c.get(a3) or {}).get("y10") or {}).get("hist")
-            if not pyr:
+            if pyr:
+                yr = [list(p) for p in pyr]
+            elif live.get(a3):
+                # Pays SANS série longue publiée (Chine : l'OCDE ne fournit pas
+                # d'IRLTLT01…), mais dont on a le taux du jour. On l'amorce avec ce
+                # seul point plutôt que de le jeter en silence — c'était le cas de la
+                # Chine, dont le taux était récupéré puis perdu (« 27 pays · 28 taux
+                # rafraîchis »). L'historique se construira run après run via
+                # merge_live_point ; d'ici là les variations restent à « — », ce qui
+                # est honnête, plutôt qu'inventées.
+                lv0 = live[a3]
+                yr = [[lv0[1] or time.strftime("%Y-%m-%d"), lv0[0]]]
+            else:
                 continue
-            yr = [list(p) for p in pyr]
         mcur = yr[-1]
         lv = live.get(a3)
         is_live = bool(lv)
@@ -432,6 +585,42 @@ def build_full(prev):
         # solde primaire & global (pour besoin de financement)
         fy, fv = last_le(weo_fisc.get(a3, {}), CUR_YEAR)   # solde global (négatif = déficit)
         deficit = -fv if fv is not None else None
+        # ── Le « cocktail » : ce qui rend une dette explosive au-delà de son niveau ──
+        # Solde PRIMAIRE = solde global + charge d'intérêts : ce que l'État encaisse moins
+        # ce qu'il dépense HORS service de la dette. C'est la seule part qu'il pilote
+        # vraiment ; le solde global, lui, subit les taux hérités. Même définition que le
+        # composite `prim_bal` de la vue carte, pour ne pas publier deux chiffres
+        # différents sous le même nom sur un même site.
+        py, pv = last_le(weo_prim.get(a3, {}), CUR_YEAR)
+        if pv is None and fv is not None and iv is not None:
+            py, pv = fy, fv + iv
+        dd = detail.get(a3) or {}
+        tr_y, tr_v = dd.get("taxrev", (None, None))
+        mp_y, mp_v = dd.get("mpd", (None, None))
+        # Croissance et inflation en MOYENNE 3 ANS (cache détail, déjà en taux annuels).
+        gy, gv = last_le(weo_g.get(a3, {}), CUR_YEAR)
+        g_avg = dd.get("growth3")
+        if g_avg is None and gv is not None:
+            g_avg = r2(gv)
+        infl = dd.get("infl3")
+        # r − g : le taux auquel le pays emprunte AUJOURD'HUI moins sa croissance
+        # NOMINALE (réelle + inflation). Positif = la dette grossit toute seule, même à
+        # budget primaire équilibré. La croissance doit être nominale parce que la dette
+        # l'est : comparer un taux nominal à une croissance réelle surestimerait le
+        # danger pour tout le monde.
+        g_nom = round(g_avg + infl, 2) if (g_avg is not None and infl is not None) else None
+        rmg = round(cost_marg - g_nom, 2) if (cost_marg is not None and g_nom is not None) else None
+
+        # ── Poids de l'État et de la consommation dans l'économie ──
+        # Deux ratios que le lecteur attend à côté de la dette : combien l'État dépense,
+        # et quelle part du PIB part en consommation (le reste étant investissement et
+        # solde extérieur). Ni l'un ni l'autre n'est un « voyant » — ce sont des repères
+        # de structure, pas des seuils de danger : un État qui dépense 57 % du PIB n'est
+        # pas en soi en difficulté (Norvège, Danemark), c'est le CUMUL qui compte.
+        dpy, dpv = last_le(weo_dep.get(a3, {}), CUR_YEAR)
+        cy_, cv_ = last_le(wb_cons.get(a3, {}), CUR_YEAR)
+        cmy, cmv = last_le(wb_cons_m.get(a3, {}), CUR_YEAR)
+
         # maturité & roulement
         mat = AVG_MATURITY.get(a3)
         rollover = round(dv / mat, 1) if (mat and dv) else None
@@ -450,6 +639,15 @@ def build_full(prev):
             "cost_avg": cost_avg, "cost_marg": cost_marg,
             "fiscal": {"v": r1(fv), "year": fy, "hist": pack_years(weo_fisc.get(a3, {}), r1)},
             "avg_maturity": mat, "rollover_pct": rollover, "gfn_gdp": gfn,
+            "prim_bal": {"v": r1(pv), "year": py, "hist": pack_years(weo_prim.get(a3, {}), r1)},
+            "growth": {"v": r1(gv), "year": gy, "avg3": g_avg, "nom": g_nom,
+                       "infl3": infl, "hist": pack_years(weo_g.get(a3, {}), r1)},
+            "rmg": rmg,
+            "gov_exp": {"v": r1(dpv), "year": dpy, "hist": pack_years(weo_dep.get(a3, {}), r1)},
+            "cons": {"v": r1(cv_), "year": cy_, "menages": r1(cmv), "menages_year": cmy,
+                     "hist": pack_years(wb_cons.get(a3, {}), r1)},
+            "taxrev": {"v": r1(tr_v), "year": tr_y},
+            "mpd": {"v": r2(mp_v), "year": mp_y},
         }
         countries[a3] = entry
         print(f"  {a3} {nm}: 10a {cur[1]}% ({cur[0]}) spread {spread}pb · dette {r1(dv)}%PIB · coût moy {cost_avg} vs marg {cost_marg}")
@@ -468,7 +666,8 @@ def build_full(prev):
 
 SOURCES_TXT = ("Taux 10 ans : TradingEconomics (valeur du jour, LIVE) — repli OCDE/FRED (mensuel). "
                "Benchmarks quotidiens : FRED (US) · BCE (courbe AAA). Trajectoires : FMI · WEO. "
-               "Maturité : DMO/OCDE (indicatif).")
+               "Maturité : DMO/OCDE (indicatif). Dépenses publiques : FMI · WEO. "
+               "Consommation finale : Banque mondiale.")
 
 
 def stamp_meta(countries, n_fresh, mode, struct_ts):
@@ -543,7 +742,26 @@ def build_live(prev):
             len(fresh))
 
 
-def write_out(out):
+# ── Colonnes STRUCTURELLES du tableau : ce que la vue affiche pour TOUS les pays.
+# avg_maturity, rollover_pct et gfn_gdp en sont exclus : curés (DMO/OCDE) pour ~22 pays
+# seulement, une couverture partielle y est NORMALE et ne doit pas déclencher d'alerte.
+REQUIS_STRUCT = ("debt_gdp", "cost_avg", "cost_marg", "growth", "prim_bal", "gov_exp", "cons")
+
+
+def _couverture(countries, champ):
+    """Nombre de pays où ce champ porte une valeur."""
+    return sum(1 for e in (countries or {}).values() if not _weo_vide(e.get(champ)))
+
+
+def champs_structurels_manquants(countries):
+    """Colonnes structurelles vides pour plus de la moitié des pays."""
+    n = len(countries or {})
+    if not n:
+        return []
+    return [c for c in REQUIS_STRUCT if _couverture(countries, c) * 2 < n]
+
+
+def write_out(out, prev=None):
     countries = out["countries"]
     # ── SAFEGUARD anti-régression : ne JAMAIS écraser un cache valide par un run vide ──
     # (2026-07-19 : FRED a échoué transitoirement → cache 0 pays écrasé → vue « 0/0 pays ».)
@@ -553,6 +771,23 @@ def write_out(out):
             f"[ABORT] {len(countries)} pays (< {MIN_COUNTRIES}) — sources probablement en panne "
             "(FRED/OCDE/TE). Cache existant CONSERVÉ, aucune écriture.\n")
         sys.exit(1)
+
+    # ── SAFEGUARD COLONNE (2026-09-12) : une colonne qui EXISTAIT ne doit jamais
+    # disparaître en silence. Ce jour-là, la copie du collecteur lancée par launchd
+    # datait du 29/08 et ignorait growth/prim_bal/gov_exp/cons : le tableau affichait
+    # « n.d. » sur quatre colonnes et vingt-sept pays, et rien ne le signalait — ni le
+    # journal, ni la page, qui se contente d'écrire « n.d. » quand la valeur manque.
+    prev_c = (prev or {}).get("countries") or {}
+    if prev_c:
+        seuil = max(10, len(prev_c) // 2)
+        perdus = [c for c in REQUIS_STRUCT
+                  if _couverture(prev_c, c) >= seuil and _couverture(countries, c) == 0]
+        if perdus:
+            sys.stderr.write(
+                "[ABORT] colonne(s) perdue(s) : " + ", ".join(perdus) +
+                " — présentes dans le cache précédent, vides partout ici. Cache existant "
+                "CONSERVÉ, aucune écriture (script périmé, ou source structurellement en panne).\n")
+            sys.exit(1)
 
     blob = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     hdr = "/* atlas_debt_cache.js — Dette souveraine (FRED/BCE/FMI) */"
@@ -578,6 +813,15 @@ def main():
         if a in ("--full", "--live", "--auto"):
             mode = a[2:]
     prev = load_prev()
+    # Une structure AMPUTÉE ne doit pas se perpétuer : le mode live RECOPIE la structure
+    # du cache précédent, donc un cache écrit par un script périmé resterait troué à
+    # chaque passage (12/09 : quatre colonnes « n.d. » toutes les deux heures). On repasse
+    # en full, le seul mode qui reconstruise ces colonnes.
+    manquants = champs_structurels_manquants((prev or {}).get("countries") or {})
+    if mode != "full" and prev and manquants:
+        sys.stderr.write("[WARN] structure incomplète dans le cache ({}) — run FULL forcé\n"
+                         .format(", ".join(manquants)))
+        mode = "full"
     if mode == "auto":
         st = int(((prev or {}).get("meta") or {}).get("struct_ts") or 0)
         age_h = (time.time() - st) / 3600.0 if st else 1e9

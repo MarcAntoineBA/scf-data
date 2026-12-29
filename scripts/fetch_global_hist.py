@@ -105,6 +105,26 @@ def main():
         sys.stderr.write(f" {len(dates)} months\n")
         time.sleep(0.3)
 
+    # JAMAIS DU VIDE PAR-DESSUS DU BON (26/12/2026) : le Mac sans réseau a publié 14 indices sans un seul mois.
+    # Une série absente ou amputée garde sa version précédente ; si plus de la moitié manque, rien n'est écrit.
+    try:
+        ancien = json.loads(CACHE_JSON.read_text())
+    except Exception:
+        ancien = {}
+    gardees = []
+    for key, v in data.items():
+        b = ((ancien.get("series") or {}).get(key) or {}).get("base100") or []
+        avant = [(d, x) for d, x in zip(ancien.get("dates") or [], b) if x is not None]
+        if len(v["dates"]) < max(24, 0.8 * len(avant)):
+            gardees.append(key)
+            if avant:
+                v["dates"], v["base100"], v["prices"] = [d for d, _ in avant], [x for _, x in avant], []
+    if len(gardees) * 2 > len(data):
+        sys.stderr.write(f"[GLOBAL_HIST] {len(gardees)}/{len(data)} indices sans données : collecte ratée, rien écrit\n")
+        sys.exit(1)
+    if gardees:
+        sys.stderr.write(f"[GLOBAL_HIST] version précédente gardée pour : {', '.join(gardees)}\n")
+
     # Build a unified date axis (union of all dates)
     all_dates = sorted(set(d for v in data.values() for d in v["dates"]))
     sys.stderr.write(f"  Unified timeline: {len(all_dates)} months ({all_dates[0] if all_dates else '?'} to {all_dates[-1] if all_dates else '?'})\n")

@@ -1511,8 +1511,8 @@
       ],
       "schedule": "1 créneau(x)/jour",
       "per_day": 1.0,
-      "cadence": "6h",
-      "category": "public",
+      "cadence": null,
+      "category": "locale",
       "outputs": [
         "l1_history_cache.js",
         "l1_history_cache.json",
@@ -1526,8 +1526,8 @@
       "args": [],
       "schedule": "toutes les 4 h",
       "per_day": 6.0,
-      "cadence": "1h",
-      "category": "public",
+      "cadence": null,
+      "category": "locale",
       "outputs": [
         "l1_valuation_cache.js",
         "l1_valuation_cache.json"
