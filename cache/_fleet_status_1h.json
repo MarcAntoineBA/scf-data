@@ -1,16 +1,19 @@
 {
  "bucket": "1h",
  "run": {
-  "ts": "2026-12-31T20:45:44Z",
+  "ts": "2026-12-31T21:46:40Z",
   "total": 25,
   "ok": 25,
-  "secs": 189.5,
-  "changed": 40,
+  "secs": 200.0,
+  "changed": 39,
   "versionnes": 28,
-  "pieces_jointes": 12,
+  "pieces_jointes": 11,
   "absents": 34,
-  "muets": [],
+  "muets": [
+   "crypto-pe-hist (2.0 h)",
+   "cryptoytd (2.0 h)"
+  ],
   "failed": []
  },
- "updated": "2026-12-31T20:45:44Z"
+ "updated": "2026-12-31T21:46:40Z"
 }
