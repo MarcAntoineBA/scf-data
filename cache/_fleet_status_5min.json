@@ -1,24 +1,27 @@
 {
  "bucket": "5min",
  "run": {
-  "ts": "2027-01-01T07:31:31Z",
+  "ts": "2027-01-01T07:37:08Z",
   "total": 6,
-  "ok": 5,
-  "secs": 81.9,
+  "ok": 4,
+  "secs": 120.0,
   "changed": 6,
   "versionnes": 6,
   "pieces_jointes": 0,
   "absents": 44,
   "muets": [
-   "earningscal (6.0 h)",
-   "macrocal (5.9 h)"
+   "macrocal (6.0 h)"
   ],
   "failed": [
+   {
+    "job": "earningscal",
+    "why": "dépassement du plafond (2 min)"
+   },
    {
     "job": "hlflow",
     "why": "script absent"
    }
   ]
  },
- "updated": "2027-01-01T07:31:31Z"
+ "updated": "2027-01-01T07:37:08Z"
 }
