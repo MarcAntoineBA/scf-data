@@ -1,17 +1,15 @@
 {
  "bucket": "6h",
  "run": {
-  "ts": "2027-01-01T02:53:20Z",
+  "ts": "2027-01-01T08:43:16Z",
   "total": 30,
   "ok": 29,
-  "secs": 1337.2,
-  "changed": 88,
-  "versionnes": 79,
-  "pieces_jointes": 9,
-  "absents": 33,
-  "muets": [
-   "tradfi-growth (12.2 h)"
-  ],
+  "secs": 1404.2,
+  "changed": 90,
+  "versionnes": 80,
+  "pieces_jointes": 10,
+  "absents": 31,
+  "muets": [],
   "failed": [
    {
     "job": "tradfihist",
@@ -19,5 +17,5 @@
    }
   ]
  },
- "updated": "2027-01-01T02:53:20Z"
+ "updated": "2027-01-01T08:43:16Z"
 }
