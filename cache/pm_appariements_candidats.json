@@ -1,11 +1,11 @@
 {
- "generated_at": "2027-01-02T11:30:41+00:00",
+ "generated_at": "2027-01-02T11:37:06+00:00",
  "avertissement": "AUCUN de ces rapprochements n'est actif. Ce sont des questions posées à un humain, à valider dans prediction_markets_appariements.json.",
  "exhaustivite": {
-  "polymarket_examines": 277,
+  "polymarket_examines": 278,
   "kalshi_examines": 7826,
   "polymarket_sans_candidat": 27,
-  "avec_proposition": 250,
+  "avec_proposition": 251,
   "candidats_a_seuils_divergents": 0,
   "ecart_echeance_max_j": 3
  },
@@ -320,10 +320,10 @@
    "polymarket": {
     "id": "1540480",
     "question": "December Inflation US - Monthly",
-    "prob": 0.395,
+    "prob": 0.39,
     "issue": "0.0%",
     "echeance": "2027-01-13T03:59:00Z",
-    "volume": 38690.95889,
+    "volume": 38807.546163,
     "theme": "Économie & inflation",
     "url": "https://polymarket.com/event/december-inflation-us-monthly-20270113"
    },
@@ -628,7 +628,7 @@
    "polymarket": {
     "id": "1071611",
     "question": "Fed Funds Rate at the End of 2027?",
-    "prob": 0.305,
+    "prob": 0.31,
     "issue": "4.75%",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 34813.133307000004,
@@ -933,7 +933,7 @@
     "prob": 0.915,
     "issue": "25 bps increase",
     "echeance": "2027-01-28T04:59:00Z",
-    "volume": 35664913.506882,
+    "volume": 35672776.716882,
     "theme": "Politique de la Fed",
     "url": "https://polymarket.com/event/fed-decision-in-january-20260729233815502"
    },
@@ -1223,10 +1223,10 @@
    "polymarket": {
     "id": "1540103",
     "question": "December Inflation US - Annual",
-    "prob": 0.425,
+    "prob": 0.43,
     "issue": "3.3%",
     "echeance": "2027-01-13T03:59:00Z",
-    "volume": 66147.379346,
+    "volume": 66571.11429,
     "theme": "Économie & inflation",
     "url": "https://polymarket.com/event/december-inflation-us-annual-20270113"
    },
@@ -1237,7 +1237,7 @@
       "titre": "Will the rate of CPI inflation be above 3.3% for the year ending in December 2026?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 205452.06,
+      "volume": 205642.06,
       "echeance": "2027-01-13T13:29:00Z",
       "sources_reglement": [
        "Bureau of Labor Statistics"
@@ -1511,10 +1511,10 @@
    "polymarket": {
     "id": "1614689",
     "question": "What will WTI Crude Oil (WTI) hit in January 2027?",
-    "prob": 0.9755,
+    "prob": 0.9705,
     "issue": "↑ $85",
     "echeance": "2027-01-29T22:00:00Z",
-    "volume": 340784.211879,
+    "volume": 341207.259195,
     "theme": "Marchés & actifs",
     "url": "https://polymarket.com/event/what-price-will-wti-hit-in-january-2027"
    },
@@ -1650,7 +1650,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -1678,7 +1678,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -1902,7 +1902,7 @@
    "polymarket": {
     "id": "1461136",
     "question": "Anthropic announces it has achieved AGI before 2028?",
-    "prob": 0.38,
+    "prob": 0.375,
     "issue": "Oui",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 22540.530215,
@@ -2007,8 +2007,8 @@
    "polymarket": {
     "id": "378769",
     "question": "Democratic VP Nominee 2028",
-    "prob": 0.0755,
-    "issue": "Pete Buttigieg",
+    "prob": 0.0765,
+    "issue": "Mark Kelly",
     "echeance": "2028-11-08T04:59:00Z",
     "volume": 269947.162465,
     "theme": "Élections & politique",
@@ -2169,7 +2169,7 @@
      "kalshi": {
       "ticker": "KXGOLDMON-27JAN2917-T3538.99",
       "titre": "Will the gold close price be above 3538.99 USD/t.oz on January 29, 2027 at 5:00 PM EST?",
-      "mid": 0.52,
+      "mid": 0.53,
       "ecart_carnet": 0.02,
       "volume": 5539.86,
       "echeance": "2027-01-29T22:00:00Z",
@@ -2451,6 +2451,35 @@
     },
     {
      "kalshi": {
+      "ticker": "KXGDP-27JAN28-T0.0",
+      "titre": "Will **real GDP** increase by more than 0.0% in Q4 2026?",
+      "mid": 0.935,
+      "ecart_carnet": 0.01,
+      "volume": 4823.52,
+      "echeance": "2027-01-28T13:29:00Z",
+      "sources_reglement": [
+       "Bureau of Economic Analysis"
+      ]
+     },
+     "indices": {
+      "ecart_echeance_j": 2.44,
+      "recouvrement_vocabulaire": 0.216,
+      "nombres_communs": [
+       "0",
+       "2026",
+       "4"
+      ],
+      "seuils_divergents": false
+     },
+     "motifs": [
+      "dénouement à 2.4 j d'écart",
+      "seuil(s) partagé(s) dans le texte de résolution : 0, 2026, 4",
+      "Kalshi règle sur : Bureau of Economic Analysis"
+     ],
+     "force": 0.444
+    },
+    {
+     "kalshi": {
       "ticker": "KXGDP-27JAN28-T1.0",
       "titre": "Will **real GDP** increase by more than 1.0% in Q4 2026?",
       "mid": 0.575,
@@ -2477,35 +2506,6 @@
       "Kalshi règle sur : Bureau of Economic Analysis"
      ],
      "force": 0.444
-    },
-    {
-     "kalshi": {
-      "ticker": "KXGDP-27JAN28-T2.0",
-      "titre": "Will **real GDP** increase by more than 2.0% in Q4 2026?",
-      "mid": 0.265,
-      "ecart_carnet": 0.01,
-      "volume": 9811.33,
-      "echeance": "2027-01-28T13:29:00Z",
-      "sources_reglement": [
-       "Bureau of Economic Analysis"
-      ]
-     },
-     "indices": {
-      "ecart_echeance_j": 2.44,
-      "recouvrement_vocabulaire": 0.216,
-      "nombres_communs": [
-       "2",
-       "2026",
-       "4"
-      ],
-      "seuils_divergents": false
-     },
-     "motifs": [
-      "dénouement à 2.4 j d'écart",
-      "seuil(s) partagé(s) dans le texte de résolution : 2, 2026, 4",
-      "Kalshi règle sur : Bureau of Economic Analysis"
-     ],
-     "force": 0.444
     }
    ],
    "equivalence": "A_VALIDER"
@@ -2514,7 +2514,7 @@
    "polymarket": {
     "id": "700748",
     "question": "Who will be removed from Chinese Military Companies list by June 30, 2027?",
-    "prob": 0.29,
+    "prob": 0.325,
     "issue": "Hesai",
     "echeance": "2027-07-01T03:59:00Z",
     "volume": 830473.652917,
@@ -2526,8 +2526,8 @@
      "kalshi": {
       "ticker": "KXCHINALIST-26JUL-MOON",
       "titre": "Will the United States Department of Defense announce the inclusion of Moonshot AI as an expressly named entity on the u",
-      "mid": 0.15,
-      "ecart_carnet": 0.02,
+      "mid": 0.155,
+      "ecart_carnet": 0.03,
       "volume": 2378.15,
       "echeance": "2027-07-01T03:59:00Z",
       "sources_reglement": [
@@ -2554,8 +2554,8 @@
      "kalshi": {
       "ticker": "KXCHINALIST-26JUL-DEEP",
       "titre": "Will the United States Department of Defense announce the inclusion of DeepSeek as an expressly named entity on the uncl",
-      "mid": 0.625,
-      "ecart_carnet": 0.07,
+      "mid": 0.595,
+      "ecart_carnet": 0.01,
       "volume": 2184.62,
       "echeance": "2027-07-01T03:59:00Z",
       "sources_reglement": [
@@ -2758,7 +2758,7 @@
       "titre": "Will the rate of CPI inflation be above 3.3% for the year ending in December 2026?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 205452.06,
+      "volume": 205642.06,
       "echeance": "2027-01-13T13:29:00Z",
       "sources_reglement": [
        "Bureau of Labor Statistics"
@@ -2813,10 +2813,10 @@
    "polymarket": {
     "id": "1629305",
     "question": "What price will Bitcoin hit December 28-January 3?",
-    "prob": 0.445,
+    "prob": 0.46,
     "issue": "↓ 46,000",
     "echeance": "2027-01-04T05:00:00Z",
-    "volume": 1375263.502036,
+    "volume": 1376071.742751,
     "theme": "Prix crypto",
     "url": "https://polymarket.com/event/what-price-will-bitcoin-hit-december-28-january-3-2027"
    },
@@ -3107,8 +3107,8 @@
      "kalshi": {
       "ticker": "KXCHINALIST-26JUL-MOON",
       "titre": "Will the United States Department of Defense announce the inclusion of Moonshot AI as an expressly named entity on the u",
-      "mid": 0.15,
-      "ecart_carnet": 0.02,
+      "mid": 0.155,
+      "ecart_carnet": 0.03,
       "volume": 2378.15,
       "echeance": "2027-07-01T03:59:00Z",
       "sources_reglement": [
@@ -3135,8 +3135,8 @@
      "kalshi": {
       "ticker": "KXCHINALIST-26JUL-DEEP",
       "titre": "Will the United States Department of Defense announce the inclusion of DeepSeek as an expressly named entity on the uncl",
-      "mid": 0.625,
-      "ecart_carnet": 0.07,
+      "mid": 0.595,
+      "ecart_carnet": 0.01,
       "volume": 2184.62,
       "echeance": "2027-07-01T03:59:00Z",
       "sources_reglement": [
@@ -3296,7 +3296,7 @@
    "polymarket": {
     "id": "1460803",
     "question": "Which AI companies get a credit downgrade before 2028?",
-    "prob": 0.665,
+    "prob": 0.66,
     "issue": "Oracle",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 611057.162377,
@@ -3339,7 +3339,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -3369,7 +3369,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -3578,8 +3578,8 @@
      "kalshi": {
       "ticker": "KXUST30YRRATE27-27DEC31-T4.99",
       "titre": "Will the 30Y U.S. Treasury yield be above 4.99% on Dec 31, 2027?",
-      "mid": 0.74,
-      "ecart_carnet": 0.06,
+      "mid": 0.745,
+      "ecart_carnet": 0.05,
       "volume": 11989.84,
       "echeance": "2027-12-31T20:30:00Z",
       "sources_reglement": [
@@ -3998,8 +3998,8 @@
      "kalshi": {
       "ticker": "KXUST30YRRATE27-27DEC31-T4.99",
       "titre": "Will the 30Y U.S. Treasury yield be above 4.99% on Dec 31, 2027?",
-      "mid": 0.74,
-      "ecart_carnet": 0.06,
+      "mid": 0.745,
+      "ecart_carnet": 0.05,
       "volume": 11989.84,
       "echeance": "2027-12-31T20:30:00Z",
       "sources_reglement": [
@@ -4149,7 +4149,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -4179,7 +4179,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -4207,8 +4207,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -4243,7 +4243,7 @@
     "prob": 0.555,
     "issue": "Not solved by Dec 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 695740.396151,
+    "volume": 695918.96758,
     "theme": "Intelligence artificielle",
     "url": "https://polymarket.com/event/p-vs-np-proven-equal-or-unequal-by-end-of-2027"
    },
@@ -4254,7 +4254,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -4284,7 +4284,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -4312,8 +4312,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -4359,7 +4359,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -4389,7 +4389,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -4417,8 +4417,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -4453,7 +4453,7 @@
     "prob": 0.2715,
     "issue": "Jon Ossoff",
     "echeance": "2028-11-08T04:59:00Z",
-    "volume": 1353326395.615522,
+    "volume": 1353327837.21848,
     "theme": "Élections & politique",
     "url": "https://polymarket.com/event/democratic-presidential-nominee-2028"
    },
@@ -4498,7 +4498,7 @@
     "prob": 0.3325,
     "issue": "J.D. Vance",
     "echeance": "2028-11-08T04:59:00Z",
-    "volume": 759195789.57721,
+    "volume": 759195934.2511,
     "theme": "Élections & politique",
     "url": "https://polymarket.com/event/republican-presidential-nominee-2028"
    },
@@ -4642,7 +4642,7 @@
    "polymarket": {
     "id": "200252",
     "question": "OpenAI IPO Closing Market Cap",
-    "prob": 0.287,
+    "prob": 0.2855,
     "issue": "1.5T+",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 1598138.416391,
@@ -4656,7 +4656,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -4686,7 +4686,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -4714,8 +4714,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -5486,7 +5486,7 @@
    "polymarket": {
     "id": "1040179",
     "question": "First to list tokenized stocks in the US?",
-    "prob": 0.391,
+    "prob": 0.3905,
     "issue": "Kraken",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 121539.656643,
@@ -5530,7 +5530,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -5560,7 +5560,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -5699,7 +5699,7 @@
     "prob": 0.085,
     "issue": "Oui",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 6620892.513098,
+    "volume": 6621003.62421,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/will-china-invade-taiwan-by-december-31-2027"
    },
@@ -5813,8 +5813,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -5949,7 +5949,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -5979,7 +5979,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -6010,7 +6010,7 @@
    "polymarket": {
     "id": "1508113",
     "question": "Which company will first reach 90% on HLE-Diamond by December 31, 2027?",
-    "prob": 0.42,
+    "prob": 0.47,
     "issue": "None by Dec 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 2296.221179,
@@ -6024,7 +6024,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -6054,7 +6054,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -6082,8 +6082,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -6402,14 +6402,14 @@
     },
     {
      "kalshi": {
-      "ticker": "KXWTIHIT-31DEC272359-76V83-YES",
-      "titre": "Will WTI crude oil hit $76 before $83?",
-      "mid": null,
-      "ecart_carnet": null,
-      "volume": 2315.99,
+      "ticker": "KXBTC25VS100-BTC-27DEC31",
+      "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
+      "mid": 0.355,
+      "ecart_carnet": 0.01,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
-       "Pyth - WTI"
+       "CF Benchmarks"
       ]
      },
      "indices": {
@@ -6426,7 +6426,7 @@
      "motifs": [
       "même date de dénouement",
       "seuil(s) partagé(s) dans le texte de résolution : 11, 2027, 31, 59",
-      "Kalshi règle sur : Pyth - WTI"
+      "Kalshi règle sur : CF Benchmarks"
      ],
      "force": 0.448
     }
@@ -6477,7 +6477,7 @@
      "kalshi": {
       "ticker": "KXGOLDHIT-30DEC272359-3500V3850-YES",
       "titre": "Will gold hit $3,500 before $3,850?",
-      "mid": 0.81,
+      "mid": 0.82,
       "ecart_carnet": 0.1,
       "volume": 2347.53,
       "echeance": "2027-12-31T04:59:00Z",
@@ -6505,7 +6505,7 @@
      "kalshi": {
       "ticker": "KXSILVERHIT-30DEC272359-40V45-YES",
       "titre": "Will silver hit $40 before $45?",
-      "mid": 0.48,
+      "mid": 0.49,
       "ecart_carnet": 0.1,
       "volume": 1595.99,
       "echeance": "2027-12-31T04:59:00Z",
@@ -6578,7 +6578,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -6605,8 +6605,8 @@
      "kalshi": {
       "ticker": "KXBTCHITBY-01JAN280000-10000000-YES",
       "titre": "Will Bitcoin exceed $100,000 before Jan 1, 2028?",
-      "mid": 0.165,
-      "ecart_carnet": 0.03,
+      "mid": 0.145,
+      "ecart_carnet": 0.05,
       "volume": 20131.44,
       "echeance": "2028-01-01T05:00:00Z",
       "sources_reglement": [
@@ -6639,7 +6639,7 @@
     "prob": 0.495,
     "issue": "June 30, 2027",
     "echeance": "2027-07-01T03:59:00Z",
-    "volume": 60011081.958427005,
+    "volume": 60011088.287541,
     "theme": "Iran & Ormuz",
     "url": "https://polymarket.com/event/us-announces-end-of-iranian-blockade-byptptpt-20260713152715080"
    },
@@ -7096,7 +7096,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -7127,7 +7127,7 @@
    "polymarket": {
     "id": "1150959",
     "question": "Zelenskyy out as Ukraine president by June 30, 2027?",
-    "prob": 0.075,
+    "prob": 0.08,
     "issue": "Oui",
     "echeance": "2027-07-01T03:59:00Z",
     "volume": 246104.995753,
@@ -7553,7 +7553,7 @@
    "polymarket": {
     "id": "147795",
     "question": "Eurozone Annual Inflation 2026",
-    "prob": 0.947,
+    "prob": 0.9565,
     "issue": "3.1%+",
     "echeance": "2027-01-20T04:59:00Z",
     "volume": 125732.032333,
@@ -7619,8 +7619,8 @@
      "kalshi": {
       "ticker": "KXUKSERVCPI-27JAN20-T3.8",
       "titre": "Will the UK's annual CPI services inflation rate for December 2026 be above 3.8%?",
-      "mid": 0.86,
-      "ecart_carnet": 0.12,
+      "mid": 0.865,
+      "ecart_carnet": 0.11,
       "volume": 1522.99,
       "echeance": "2027-01-20T06:59:00Z",
       "sources_reglement": [
@@ -7650,7 +7650,7 @@
    "polymarket": {
     "id": "18571",
     "question": "Will any country leave NATO by...?",
-    "prob": 0.048,
+    "prob": 0.0475,
     "issue": "December 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 1504239.854428002,
@@ -7752,7 +7752,7 @@
    "polymarket": {
     "id": "1373252",
     "question": "Where will the next Russia-Ukraine senior diplomatic meeting take place?",
-    "prob": 0.675,
+    "prob": 0.655,
     "issue": "UAE",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 169589.834422,
@@ -7860,7 +7860,7 @@
     "prob": 0.9675,
     "issue": "↑ 70",
     "echeance": "2027-02-01T05:00:00Z",
-    "volume": 3572.721693,
+    "volume": 3592.601693,
     "theme": "Prix crypto",
     "url": "https://polymarket.com/event/what-will-the-bitcoin-implied-volatility-index-hit-by-january-31-2027"
    },
@@ -7869,8 +7869,8 @@
      "kalshi": {
       "ticker": "KXBTCPRICE-40000-27JAN31",
       "titre": "Will Bitcoin be below $40,000 by Jan 31, 2027 at 11:59 PM ET?",
-      "mid": 0.35,
-      "ecart_carnet": 0.02,
+      "mid": 0.355,
+      "ecart_carnet": 0.03,
       "volume": 85017.33,
       "echeance": "2027-02-01T04:59:00Z",
       "sources_reglement": [
@@ -7962,7 +7962,7 @@
     "prob": 0.15,
     "issue": "December 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 963029.159237,
+    "volume": 963031.357037,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/will-ukraine-agree-to-cede-territory-to-russia-before-2027"
    },
@@ -8061,7 +8061,7 @@
    "polymarket": {
     "id": "1602851",
     "question": "Will Trump veto the chip export bill?",
-    "prob": 0.0075,
+    "prob": 0.008,
     "issue": "Oui",
     "echeance": "2027-04-01T03:59:00Z",
     "volume": 910280.482689,
@@ -8262,8 +8262,8 @@
    "polymarket": {
     "id": "1638643",
     "question": "Nvidia’s Market Cap end of 2027?",
-    "prob": 0.16,
-    "issue": "$2.50-$3.00T",
+    "prob": 0.175,
+    "issue": "$4.50-$5.00T",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 3256.712096,
     "theme": "Marchés & actifs",
@@ -8404,7 +8404,7 @@
    "polymarket": {
     "id": "1629350",
     "question": "What price will Ethereum hit December 28-January 3?",
-    "prob": 0.59,
+    "prob": 0.61,
     "issue": "↓ 1,500",
     "echeance": "2027-01-04T05:00:00Z",
     "volume": 289600.561199,
@@ -8473,7 +8473,7 @@
    "polymarket": {
     "id": "1487163",
     "question": "Will a major exchange delist USD1 by...?",
-    "prob": 0.0575,
+    "prob": 0.0565,
     "issue": "March 31, 2027",
     "echeance": "2027-04-01T04:00:00Z",
     "volume": 2710.524783,
@@ -8675,7 +8675,7 @@
    "polymarket": {
     "id": "137182",
     "question": "Canada Annual Inflation 2026",
-    "prob": 0.8035,
+    "prob": 0.801,
     "issue": "2.0–2.4%",
     "echeance": "2027-01-19T04:59:00Z",
     "volume": 104020.019921,
@@ -9243,8 +9243,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -9376,7 +9376,7 @@
    "polymarket": {
     "id": "606454",
     "question": "Japan Core-Core CPI YoY in 2026",
-    "prob": 0.948,
+    "prob": 0.9485,
     "issue": "2.0-2.4%",
     "echeance": "2027-04-01T03:59:00Z",
     "volume": 83084.744879,
@@ -9480,7 +9480,7 @@
     "prob": 0.27,
     "issue": "Morocco",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 351588.750374,
+    "volume": 351605.761424,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/which-countries-will-join-the-mecca-agreement-by-december-31-2027"
    },
@@ -10069,7 +10069,7 @@
     "prob": 0.205,
     "issue": "Oui",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 1163506.986359,
+    "volume": 1163847.876359,
     "theme": "Iran & Ormuz",
     "url": "https://polymarket.com/event/will-the-iranian-regime-fall-by-the-end-of-2027"
    },
@@ -10386,38 +10386,6 @@
    "candidats": [
     {
      "kalshi": {
-      "ticker": "KXHURCROSSMEX-31DEC27-C3-YES",
-      "titre": "Will a Category 3+ hurricane cross Mexico in 2027?",
-      "mid": 0.36,
-      "ecart_carnet": 0.16,
-      "volume": 15815.53,
-      "echeance": "2028-01-01T04:59:00Z",
-      "sources_reglement": [
-       "AccuWeather",
-       "the New York Times",
-       "National Hurricane Center of the National Weather Service of the National Oceanic and Atmospheric Administration",
-       "Bloomberg"
-      ]
-     },
-     "indices": {
-      "ecart_echeance_j": 0.0,
-      "recouvrement_vocabulaire": 0.079,
-      "nombres_communs": [
-       "2027",
-       "3",
-       "31"
-      ],
-      "seuils_divergents": false
-     },
-     "motifs": [
-      "même date de dénouement",
-      "seuil(s) partagé(s) dans le texte de résolution : 2027, 3, 31",
-      "Kalshi règle sur : AccuWeather, the New York Times, National Hurricane Center of the National Weather Service of the National Oceanic and Atmospheric Administration"
-     ],
-     "force": 0.429
-    },
-    {
-     "kalshi": {
       "ticker": "KXFEDFUNDSYEAR-28JAN01-T3.00",
       "titre": "Will the upper bound of the target range for the federal funds rate in effect at 11:59 PM ET on December 31, 2027 be abo",
       "mid": 0.88,
@@ -10450,8 +10418,8 @@
      "kalshi": {
       "ticker": "KXFEDFUNDSYEAR-28JAN01-T5.00",
       "titre": "Will the upper bound of the target range for the federal funds rate in effect at 11:59 PM ET on December 31, 2027 be abo",
-      "mid": 0.215,
-      "ecart_carnet": 0.03,
+      "mid": 0.22,
+      "ecart_carnet": 0.04,
       "volume": 6366.93,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -10475,6 +10443,38 @@
       "Kalshi règle sur : Federal Reserve Board of Governors"
      ],
      "force": 0.429
+    },
+    {
+     "kalshi": {
+      "ticker": "KXHURCROSSMEX-31DEC27-C3-YES",
+      "titre": "Will a Category 3+ hurricane cross Mexico in 2027?",
+      "mid": 0.36,
+      "ecart_carnet": 0.16,
+      "volume": 15815.53,
+      "echeance": "2028-01-01T04:59:00Z",
+      "sources_reglement": [
+       "AccuWeather",
+       "the New York Times",
+       "National Hurricane Center of the National Weather Service of the National Oceanic and Atmospheric Administration",
+       "Bloomberg"
+      ]
+     },
+     "indices": {
+      "ecart_echeance_j": 0.0,
+      "recouvrement_vocabulaire": 0.079,
+      "nombres_communs": [
+       "2027",
+       "3",
+       "31"
+      ],
+      "seuils_divergents": false
+     },
+     "motifs": [
+      "même date de dénouement",
+      "seuil(s) partagé(s) dans le texte de résolution : 2027, 3, 31",
+      "Kalshi règle sur : AccuWeather, the New York Times, National Hurricane Center of the National Weather Service of the National Oceanic and Atmospheric Administration"
+     ],
+     "force": 0.429
     }
    ],
    "equivalence": "A_VALIDER"
@@ -10495,8 +10495,8 @@
      "kalshi": {
       "ticker": "KXBTCPRICE-40000-27JAN31",
       "titre": "Will Bitcoin be below $40,000 by Jan 31, 2027 at 11:59 PM ET?",
-      "mid": 0.35,
-      "ecart_carnet": 0.02,
+      "mid": 0.355,
+      "ecart_carnet": 0.03,
       "volume": 85017.33,
       "echeance": "2027-02-01T04:59:00Z",
       "sources_reglement": [
@@ -10789,8 +10789,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -10888,8 +10888,8 @@
      "kalshi": {
       "ticker": "KXGOVFORMSERBIA-27FEB16-27FEB01",
       "titre": "Will Serbia's National Assembly approve a new government before Feb 1?",
-      "mid": 0.635,
-      "ecart_carnet": 0.09,
+      "mid": 0.645,
+      "ecart_carnet": 0.07,
       "volume": 1125.84,
       "echeance": "2027-02-01T04:59:00Z",
       "sources_reglement": [
@@ -11350,10 +11350,10 @@
    "polymarket": {
     "id": "330223",
     "question": "Will China invade Taiwan by June 30, 2027?",
-    "prob": 0.0475,
+    "prob": 0.048,
     "issue": "Oui",
     "echeance": "2027-07-01T03:59:00Z",
-    "volume": 957729.745901,
+    "volume": 957739.913773,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/will-china-invade-taiwan-by-june-30-2027"
    },
@@ -11501,8 +11501,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -11842,8 +11842,8 @@
      "kalshi": {
       "ticker": "KXUKSERVCPI-27JAN20-T3.8",
       "titre": "Will the UK's annual CPI services inflation rate for December 2026 be above 3.8%?",
-      "mid": 0.86,
-      "ecart_carnet": 0.12,
+      "mid": 0.865,
+      "ecart_carnet": 0.11,
       "volume": 1522.99,
       "echeance": "2027-01-20T06:59:00Z",
       "sources_reglement": [
@@ -11915,7 +11915,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -11943,7 +11943,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -11986,7 +11986,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -12014,7 +12014,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -12040,8 +12040,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -12085,7 +12085,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -12113,7 +12113,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -12139,8 +12139,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -12184,7 +12184,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -12212,7 +12212,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -12238,8 +12238,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -12269,10 +12269,10 @@
    "polymarket": {
     "id": "1508201",
     "question": "Largest company end of January 2027?",
-    "prob": 0.964,
+    "prob": 0.9635,
     "issue": "Apple",
     "echeance": "2027-02-01T04:59:00Z",
-    "volume": 206632.726509,
+    "volume": 206697.726509,
     "theme": "Économie & inflation",
     "url": "https://polymarket.com/event/largest-company-end-of-january-2027"
    },
@@ -12281,8 +12281,8 @@
      "kalshi": {
       "ticker": "KXBTCPRICE-40000-27JAN31",
       "titre": "Will Bitcoin be below $40,000 by Jan 31, 2027 at 11:59 PM ET?",
-      "mid": 0.35,
-      "ecart_carnet": 0.02,
+      "mid": 0.355,
+      "ecart_carnet": 0.03,
       "volume": 85017.33,
       "echeance": "2027-02-01T04:59:00Z",
       "sources_reglement": [
@@ -12384,7 +12384,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -12412,7 +12412,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -12438,8 +12438,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -12574,7 +12574,7 @@
    "polymarket": {
     "id": "912458",
     "question": "Will Ilhan Omar be deported by...?",
-    "prob": 0.06,
+    "prob": 0.065,
     "issue": "Oui",
     "echeance": "2027-07-01T03:59:00Z",
     "volume": 219021.098397,
@@ -12893,8 +12893,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -13038,8 +13038,8 @@
      "kalshi": {
       "ticker": "KXBTCPRICE-40000-27JAN31",
       "titre": "Will Bitcoin be below $40,000 by Jan 31, 2027 at 11:59 PM ET?",
-      "mid": 0.35,
-      "ecart_carnet": 0.02,
+      "mid": 0.355,
+      "ecart_carnet": 0.03,
       "volume": 85017.33,
       "echeance": "2027-02-01T04:59:00Z",
       "sources_reglement": [
@@ -13166,8 +13166,8 @@
      "kalshi": {
       "ticker": "KXRAINDCM-27JAN-3",
       "titre": "Rain in Washington DC in Jan 2027?",
-      "mid": 0.58,
-      "ecart_carnet": 0.02,
+      "mid": 0.585,
+      "ecart_carnet": 0.01,
       "volume": 9187.04,
       "echeance": "2027-02-01T04:59:59Z",
       "sources_reglement": [
@@ -13195,8 +13195,8 @@
      "kalshi": {
       "ticker": "KXRAINTPAM-27JAN-3",
       "titre": "Rain in Tampa in Jan 2027?",
-      "mid": 0.555,
-      "ecart_carnet": 0.07,
+      "mid": 0.535,
+      "ecart_carnet": 0.11,
       "volume": 2251.43,
       "echeance": "2027-02-01T04:59:59Z",
       "sources_reglement": [
@@ -13230,7 +13230,7 @@
     "prob": 0.9955,
     "issue": "Above $1.50",
     "echeance": "2027-02-01T04:59:00Z",
-    "volume": 6625341.247011,
+    "volume": 6626302.344639,
     "theme": "Marchés & actifs",
     "url": "https://polymarket.com/event/h100-average-rental-price-in-january-2027"
    },
@@ -13268,7 +13268,7 @@
       "titre": "Will BTC trimmed mean be below $42500.00 by 11:59 PM ET on Jan 31, 2027?",
       "mid": 0.525,
       "ecart_carnet": 0.01,
-      "volume": 55534.94,
+      "volume": 55558.12,
       "echeance": "2027-02-01T04:59:59Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -13326,7 +13326,7 @@
     "prob": 0.9905,
     "issue": "Above $6.00",
     "echeance": "2027-02-01T04:59:00Z",
-    "volume": 4856823.736358,
+    "volume": 4857028.106358,
     "theme": "Marchés & actifs",
     "url": "https://polymarket.com/event/b300-average-rental-price-in-january-2027"
    },
@@ -13364,7 +13364,7 @@
       "titre": "Will BTC trimmed mean be below $42500.00 by 11:59 PM ET on Jan 31, 2027?",
       "mid": 0.525,
       "ecart_carnet": 0.01,
-      "volume": 55534.94,
+      "volume": 55558.12,
       "echeance": "2027-02-01T04:59:59Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -13460,7 +13460,7 @@
       "titre": "Will BTC trimmed mean be below $42500.00 by 11:59 PM ET on Jan 31, 2027?",
       "mid": 0.525,
       "ecart_carnet": 0.01,
-      "volume": 55534.94,
+      "volume": 55558.12,
       "echeance": "2027-02-01T04:59:59Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -13556,7 +13556,7 @@
       "titre": "Will BTC trimmed mean be below $42500.00 by 11:59 PM ET on Jan 31, 2027?",
       "mid": 0.525,
       "ecart_carnet": 0.01,
-      "volume": 55534.94,
+      "volume": 55558.12,
       "echeance": "2027-02-01T04:59:59Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -13614,7 +13614,7 @@
     "prob": 0.915,
     "issue": "Above $1.50",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 335778.688652,
+    "volume": 335781.788652,
     "theme": "Marchés & actifs",
     "url": "https://polymarket.com/event/b200-average-rental-price-in-december-2027"
    },
@@ -13623,8 +13623,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -13719,8 +13719,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -13815,8 +13815,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -13902,7 +13902,7 @@
     "prob": 0.315,
     "issue": "December 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 7074703.809485,
+    "volume": 7075944.012383,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/cuban-regime-falls-in-2026"
    },
@@ -14001,10 +14001,10 @@
    "polymarket": {
     "id": "73223",
     "question": "Friedrich Merz out as Chancellor of Germany by...?",
-    "prob": 0.195,
+    "prob": 0.2,
     "issue": "December 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 3511626.279145,
+    "volume": 3513214.129145,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/friedrich-merz-out-as-chancellor-of-germany-before-2027"
    },
@@ -14092,6 +14092,80 @@
       "Kalshi règle sur : Federal Reserve Board of Governors"
      ],
      "force": 0.418
+    }
+   ],
+   "equivalence": "A_VALIDER"
+  },
+  {
+   "polymarket": {
+    "id": "1177681",
+    "question": "Ilhan Omar federally charged by...?",
+    "prob": 0.17,
+    "issue": "Oui",
+    "echeance": "2027-07-01T03:59:00Z",
+    "volume": 457707.24580499995,
+    "theme": "Élections & politique",
+    "url": "https://polymarket.com/event/ilhan-omar-federally-charged-byptptpt"
+   },
+   "candidats": [
+    {
+     "kalshi": {
+      "ticker": "KXISRAELEARLYELECTION-30JAN01-27JUL01",
+      "titre": "Will Israel announce a snap election before Jul 1, 2027?",
+      "mid": 0.17,
+      "ecart_carnet": 0.06,
+      "volume": 1103.87,
+      "echeance": "2027-07-01T03:59:00Z",
+      "sources_reglement": [
+       "Fox News",
+       "MSNBC",
+       "The Guardian",
+       "The Wall Street Journal"
+      ]
+     },
+     "indices": {
+      "ecart_echeance_j": 0.0,
+      "recouvrement_vocabulaire": 0.068,
+      "nombres_communs": [
+       "11",
+       "59"
+      ],
+      "seuils_divergents": false
+     },
+     "motifs": [
+      "même date de dénouement",
+      "seuil(s) partagé(s) dans le texte de résolution : 11, 59",
+      "Kalshi règle sur : Fox News, MSNBC, The Guardian"
+     ],
+     "force": 0.418
+    },
+    {
+     "kalshi": {
+      "ticker": "KXBTCPRICE-40000-27JUN30",
+      "titre": "Will Bitcoin be below $40,000 by Jun 30, 2027 at 11:59 PM ET?",
+      "mid": 0.68,
+      "ecart_carnet": 0.06,
+      "volume": 16867.74,
+      "echeance": "2027-07-01T03:59:00Z",
+      "sources_reglement": [
+       "CF Benchmarks"
+      ]
+     },
+     "indices": {
+      "ecart_echeance_j": 0.0,
+      "recouvrement_vocabulaire": 0.034,
+      "nombres_communs": [
+       "11",
+       "59"
+      ],
+      "seuils_divergents": false
+     },
+     "motifs": [
+      "même date de dénouement",
+      "seuil(s) partagé(s) dans le texte de résolution : 11, 59",
+      "Kalshi règle sur : CF Benchmarks"
+     ],
+     "force": 0.384
     }
    ],
    "equivalence": "A_VALIDER"
@@ -14202,7 +14276,7 @@
     "prob": 0.9,
     "issue": "December 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 36531711.85424902,
+    "volume": 36550458.090070024,
     "theme": "Iran & Ormuz",
     "url": "https://polymarket.com/event/iran-leadership-change-by"
    },
@@ -14213,7 +14287,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -14241,7 +14315,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -14267,8 +14341,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -14402,10 +14476,10 @@
    "polymarket": {
     "id": "1427657",
     "question": "Will the Iranian regime fall by March 31, 2027?",
-    "prob": 0.074,
+    "prob": 0.0755,
     "issue": "Oui",
     "echeance": "2027-04-01T03:59:00Z",
-    "volume": 1123743.687624,
+    "volume": 1125425.702942,
     "theme": "Iran & Ormuz",
     "url": "https://polymarket.com/event/will-the-iranian-regime-fall-by-march-31-2027"
    },
@@ -14720,7 +14794,7 @@
    "polymarket": {
     "id": "400888",
     "question": "Next Secretary-General of the United Nations",
-    "prob": 0.365,
+    "prob": 0.35,
     "issue": "Lana Nusseibeh",
     "echeance": "2027-07-01T03:59:00Z",
     "volume": 418879.505557,
@@ -14828,7 +14902,7 @@
     "prob": 0.195,
     "issue": "December 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 235232.446321,
+    "volume": 235817.080468,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/gadi-eisenkot-announced-resignation-or-removal-as-prime-minister-of-israel-by"
    },
@@ -14837,8 +14911,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -15067,8 +15141,8 @@
      "kalshi": {
       "ticker": "KXWHENWTIHIT-90-14DEC261700-01MAR270000",
       "titre": "Will WTI oil reach at least $90 before Mar 1, 2027 at 12:00 AM ET?",
-      "mid": 0.81,
-      "ecart_carnet": 0.38,
+      "mid": 0.84,
+      "ecart_carnet": 0.32,
       "volume": 1651.15,
       "echeance": "2027-03-01T05:00:00Z",
       "sources_reglement": [
@@ -15166,8 +15240,8 @@
      "kalshi": {
       "ticker": "KXWHENWTIHIT-90-14DEC261700-01MAR270000",
       "titre": "Will WTI oil reach at least $90 before Mar 1, 2027 at 12:00 AM ET?",
-      "mid": 0.81,
-      "ecart_carnet": 0.38,
+      "mid": 0.84,
+      "ecart_carnet": 0.32,
       "volume": 1651.15,
       "echeance": "2027-03-01T05:00:00Z",
       "sources_reglement": [
@@ -15223,7 +15297,7 @@
    "polymarket": {
     "id": "1445750",
     "question": "B200 average rental price in February 2027?",
-    "prob": 0.979,
+    "prob": 0.981,
     "issue": "Above $3.50",
     "echeance": "2027-03-01T04:59:00Z",
     "volume": 1748091.752562,
@@ -15265,8 +15339,8 @@
      "kalshi": {
       "ticker": "KXWHENWTIHIT-90-14DEC261700-01MAR270000",
       "titre": "Will WTI oil reach at least $90 before Mar 1, 2027 at 12:00 AM ET?",
-      "mid": 0.81,
-      "ecart_carnet": 0.38,
+      "mid": 0.84,
+      "ecart_carnet": 0.32,
       "volume": 1651.15,
       "echeance": "2027-03-01T05:00:00Z",
       "sources_reglement": [
@@ -15364,8 +15438,8 @@
      "kalshi": {
       "ticker": "KXWHENWTIHIT-90-14DEC261700-01MAR270000",
       "titre": "Will WTI oil reach at least $90 before Mar 1, 2027 at 12:00 AM ET?",
-      "mid": 0.81,
-      "ecart_carnet": 0.38,
+      "mid": 0.84,
+      "ecart_carnet": 0.32,
       "volume": 1651.15,
       "echeance": "2027-03-01T05:00:00Z",
       "sources_reglement": [
@@ -15638,8 +15712,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -15728,7 +15802,7 @@
     "prob": 0.345,
     "issue": "December 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 7390812.29353,
+    "volume": 7391823.293529,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/russia-x-ukraine-ceasefire-by"
    },
@@ -15766,7 +15840,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -15794,7 +15868,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -15863,8 +15937,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -15964,7 +16038,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -15992,7 +16066,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -16021,7 +16095,7 @@
    "polymarket": {
     "id": "652109",
     "question": "Will Apple purchase CXMT memory chips by...?",
-    "prob": 0.17,
+    "prob": 0.175,
     "issue": "June 30, 2027",
     "echeance": "2027-07-01T03:59:00Z",
     "volume": 144173.249416,
@@ -16164,8 +16238,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -16226,7 +16300,7 @@
     "prob": 0.196,
     "issue": "Jon Ossoff",
     "echeance": "2028-11-08T04:59:00Z",
-    "volume": 765871347.485442,
+    "volume": 765871473.745442,
     "theme": "Élections & politique",
     "url": "https://polymarket.com/event/presidential-election-winner-2028"
    },
@@ -16445,7 +16519,7 @@
     "prob": 0.415,
     "issue": "June 30, 2027",
     "echeance": "2027-07-01T03:59:00Z",
-    "volume": 1968603.8605489999,
+    "volume": 1968633.559811,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/marco-rubio-out-as-secretary-of-state-byptptpt"
    },
@@ -16587,8 +16661,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -16618,8 +16692,8 @@
    "polymarket": {
     "id": "1445756",
     "question": "B200 average rental price in June 2027?",
-    "prob": 0.959,
-    "issue": "Above $3.00",
+    "prob": 0.9605,
+    "issue": "Above $1.50",
     "echeance": "2027-07-01T03:59:00Z",
     "volume": 1480153.945206,
     "theme": "Marchés & actifs",
@@ -16705,7 +16779,7 @@
     "prob": 0.9635,
     "issue": "Above $2.00",
     "echeance": "2027-07-01T03:59:00Z",
-    "volume": 637275.399094,
+    "volume": 637525.399094,
     "theme": "Marchés & actifs",
     "url": "https://polymarket.com/event/h200-average-rental-price-in-june-2027"
    },
@@ -16800,7 +16874,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -16828,7 +16902,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -16854,8 +16928,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -16899,7 +16973,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -16927,7 +17001,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -16953,8 +17027,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -16998,7 +17072,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -17026,7 +17100,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -17052,8 +17126,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -17097,7 +17171,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -17125,7 +17199,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -17151,8 +17225,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -17358,7 +17432,7 @@
     "prob": 0.68,
     "issue": "December 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
-    "volume": 2390520.787514,
+    "volume": 2390536.018429,
     "theme": "Élections & politique",
     "url": "https://polymarket.com/event/will-trump-be-impeached-by-december-31-2026"
    },
@@ -17369,7 +17443,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -17397,7 +17471,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -17423,8 +17497,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -17557,7 +17631,7 @@
    "polymarket": {
     "id": "1445755",
     "question": "B200 average rental price in March 2027?",
-    "prob": 0.9625,
+    "prob": 0.962,
     "issue": "Above $3.50",
     "echeance": "2027-04-01T03:59:00Z",
     "volume": 2463718.507611,
@@ -17569,8 +17643,8 @@
      "kalshi": {
       "ticker": "KXWHENWTIHIT-90-14DEC261700-01APR270000",
       "titre": "Will WTI oil reach at least $90 before Apr 1, 2027 at 12:00 AM ET?",
-      "mid": 0.795,
-      "ecart_carnet": 0.41,
+      "mid": 0.835,
+      "ecart_carnet": 0.33,
       "volume": 1290.07,
       "echeance": "2027-04-01T04:00:00Z",
       "sources_reglement": [
@@ -17669,8 +17743,8 @@
      "kalshi": {
       "ticker": "KXWHENWTIHIT-90-14DEC261700-01APR270000",
       "titre": "Will WTI oil reach at least $90 before Apr 1, 2027 at 12:00 AM ET?",
-      "mid": 0.795,
-      "ecart_carnet": 0.41,
+      "mid": 0.835,
+      "ecart_carnet": 0.33,
       "volume": 1290.07,
       "echeance": "2027-04-01T04:00:00Z",
       "sources_reglement": [
@@ -17769,8 +17843,8 @@
      "kalshi": {
       "ticker": "KXWHENWTIHIT-90-14DEC261700-01APR270000",
       "titre": "Will WTI oil reach at least $90 before Apr 1, 2027 at 12:00 AM ET?",
-      "mid": 0.795,
-      "ecart_carnet": 0.41,
+      "mid": 0.835,
+      "ecart_carnet": 0.33,
       "volume": 1290.07,
       "echeance": "2027-04-01T04:00:00Z",
       "sources_reglement": [
@@ -17857,7 +17931,7 @@
    "polymarket": {
     "id": "1461527",
     "question": "H200 average rental price in March 2027?",
-    "prob": 0.9425,
+    "prob": 0.943,
     "issue": "Above $3.00",
     "echeance": "2027-04-01T03:59:00Z",
     "volume": 1108282.664795,
@@ -17869,8 +17943,8 @@
      "kalshi": {
       "ticker": "KXWHENWTIHIT-90-14DEC261700-01APR270000",
       "titre": "Will WTI oil reach at least $90 before Apr 1, 2027 at 12:00 AM ET?",
-      "mid": 0.795,
-      "ecart_carnet": 0.41,
+      "mid": 0.835,
+      "ecart_carnet": 0.33,
       "volume": 1290.07,
       "echeance": "2027-04-01T04:00:00Z",
       "sources_reglement": [
@@ -18070,7 +18144,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -18098,7 +18172,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -18124,8 +18198,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -18169,7 +18243,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -18197,7 +18271,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -18223,8 +18297,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -18297,8 +18371,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -18356,7 +18430,7 @@
    "polymarket": {
     "id": "663848",
     "question": "US Government removes public access to a major Chinese AI model by...?",
-    "prob": 0.54,
+    "prob": 0.55,
     "issue": "June 30, 2027",
     "echeance": "2027-07-01T03:59:00Z",
     "volume": 135106.712808,
@@ -18532,8 +18606,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -18577,7 +18651,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -18605,7 +18679,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -18631,8 +18705,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -18662,7 +18736,7 @@
    "polymarket": {
     "id": "663847",
     "question": "US Government removes public access to another major AI model by...?",
-    "prob": 0.4,
+    "prob": 0.405,
     "issue": "June 30, 2027",
     "echeance": "2027-07-01T03:59:00Z",
     "volume": 47109.358727,
@@ -18869,7 +18943,7 @@
     "prob": 0.055,
     "issue": "Oui",
     "echeance": "2027-07-01T03:59:00Z",
-    "volume": 5183506.389676,
+    "volume": 5183581.389676,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/will-ukraine-recapture-crimean-territory-by-june-30-2026"
    },
@@ -18940,7 +19014,7 @@
    "polymarket": {
     "id": "723777",
     "question": "Iran invades Kuwait by...?",
-    "prob": 0.115,
+    "prob": 0.155,
     "issue": "Oui",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 1165965.2961889997,
@@ -18980,8 +19054,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -19079,8 +19153,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -19138,7 +19212,7 @@
    "polymarket": {
     "id": "1040187",
     "question": "Tokenized stocks available on Coinbase by ___?",
-    "prob": 0.265,
+    "prob": 0.27,
     "issue": "June 30, 2027",
     "echeance": "2027-07-01T03:59:00Z",
     "volume": 15019.992226999999,
@@ -19212,7 +19286,7 @@
    "polymarket": {
     "id": "1455710",
     "question": "NVIDIA resumes China AI chip shipments by...?",
-    "prob": 0.525,
+    "prob": 0.515,
     "issue": "December 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 173927.725209,
@@ -19226,7 +19300,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -19254,7 +19328,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -19280,8 +19354,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -19501,8 +19575,8 @@
      "kalshi": {
       "ticker": "KXBTCMAXY-BTC-27DEC31-9000000",
       "titre": "Will BTC trimmed mean be above $90000.00 by 11:59 PM ET on Dec 31, 2027?",
-      "mid": 0.22,
-      "ecart_carnet": 0.04,
+      "mid": 0.215,
+      "ecart_carnet": 0.03,
       "volume": 8313.41,
       "echeance": "2028-01-01T04:59:59Z",
       "sources_reglement": [
@@ -19563,7 +19637,7 @@
     "prob": 0.62,
     "issue": "JD Vance",
     "echeance": "2027-03-31T16:00:00Z",
-    "volume": 217565.146761,
+    "volume": 217766.389417,
     "theme": "Élections & politique",
     "url": "https://polymarket.com/event/republican-nomination-odds-leader-on-march-31"
    },
@@ -19572,8 +19646,8 @@
      "kalshi": {
       "ticker": "KXWHENWTIHIT-90-14DEC261700-01APR270000",
       "titre": "Will WTI oil reach at least $90 before Apr 1, 2027 at 12:00 AM ET?",
-      "mid": 0.795,
-      "ecart_carnet": 0.41,
+      "mid": 0.835,
+      "ecart_carnet": 0.33,
       "volume": 1290.07,
       "echeance": "2027-04-01T04:00:00Z",
       "sources_reglement": [
@@ -19665,7 +19739,7 @@
     "prob": 0.995,
     "issue": "40,000",
     "echeance": "2027-01-03T17:00:00Z",
-    "volume": 193941.428565,
+    "volume": 194360.77669,
     "theme": "Prix crypto",
     "url": "https://polymarket.com/event/bitcoin-above-on-january-3-2027"
    },
@@ -19726,11 +19800,11 @@
     },
     {
      "kalshi": {
-      "ticker": "KXGOPHEGSETHIMPEACHVOTES-27JAN03-AL12",
+      "ticker": "KXGOPHEGSETHIMPEACHVOTES-27JAN03-AL1",
       "titre": "Will the number of Republican Representatives voting Yea on the first House vote on adopting a resolution or article imp",
       "mid": null,
       "ecart_carnet": null,
-      "volume": 17297.15,
+      "volume": 133602.78,
       "echeance": "2027-01-03T13:59:00Z",
       "sources_reglement": [
        "Clerk of the U.S. House of Representatives"
@@ -19740,14 +19814,14 @@
       "ecart_echeance_j": 0.13,
       "recouvrement_vocabulaire": 0.05,
       "nombres_communs": [
-       "12",
+       "1",
        "3"
       ],
       "seuils_divergents": false
      },
      "motifs": [
       "même date de dénouement",
-      "seuil(s) partagé(s) dans le texte de résolution : 12, 3",
+      "seuil(s) partagé(s) dans le texte de résolution : 1, 3",
       "Kalshi règle sur : Clerk of the U.S. House of Representatives"
      ],
      "force": 0.394
@@ -19861,7 +19935,7 @@
     "prob": 0.155,
     "issue": "December 31, 2029",
     "echeance": "2030-01-01T04:59:00Z",
-    "volume": 4350295.542126,
+    "volume": 4350430.016038,
     "theme": "Marchés & actifs",
     "url": "https://polymarket.com/event/anthropic-announces-bankruptcy-by"
    },
@@ -19957,7 +20031,7 @@
    "polymarket": {
     "id": "1040305",
     "question": "CoreWeave announces bankruptcy by...?",
-    "prob": 0.335,
+    "prob": 0.33,
     "issue": "December 31, 2029",
     "echeance": "2030-01-01T04:59:00Z",
     "volume": 467607.369936,
@@ -20197,7 +20271,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -20225,7 +20299,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -20254,7 +20328,7 @@
    "polymarket": {
     "id": "79075",
     "question": "U.S. enacts AI safety bill by...",
-    "prob": 0.55,
+    "prob": 0.54,
     "issue": "December 31, 2027",
     "echeance": "2028-01-01T04:59:00Z",
     "volume": 234650.63917,
@@ -20570,7 +20644,7 @@
       "titre": "Will BTC hit $25,000 before $100,000 by Dec 31, 2027?",
       "mid": 0.355,
       "ecart_carnet": 0.01,
-      "volume": 538755.33,
+      "volume": 538770.24,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -20598,7 +20672,7 @@
       "titre": "Will BTC hit $45,000 before $55,000 by Dec 31, 2027?",
       "mid": 0.785,
       "ecart_carnet": 0.01,
-      "volume": 87781.65,
+      "volume": 87782.27,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -20624,8 +20698,8 @@
      "kalshi": {
       "ticker": "KXBTC40VS60-BTC-27DEC31",
       "titre": "Will BTC hit $40,000 before $60,000 by Dec 31, 2027?",
-      "mid": 0.59,
-      "ecart_carnet": 0.04,
+      "mid": 0.595,
+      "ecart_carnet": 0.03,
       "volume": 85518.01,
       "echeance": "2028-01-01T04:59:00Z",
       "sources_reglement": [
@@ -20877,10 +20951,10 @@
    "polymarket": {
     "id": "1492495",
     "question": "Farsi, Hengam, Hormuz or Kharg Island no longer under Iranian control by...?",
-    "prob": 0.067,
+    "prob": 0.071,
     "issue": "Oui",
     "echeance": "2027-02-01T04:59:00Z",
-    "volume": 71232.796769,
+    "volume": 72510.248095,
     "theme": "Iran & Ormuz",
     "url": "https://polymarket.com/event/farsi-hengam-hormuz-or-kharg-island-no-longer-under-iranian-control-byptptpt-20261201"
    },
@@ -20919,7 +20993,7 @@
       "titre": "Will BTC trimmed mean be below $42500.00 by 11:59 PM ET on Jan 31, 2027?",
       "mid": 0.525,
       "ecart_carnet": 0.01,
-      "volume": 55534.94,
+      "volume": 55558.12,
       "echeance": "2027-02-01T04:59:59Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -21152,7 +21226,7 @@
     "prob": 0.999,
     "issue": "December 30, 2026",
     "echeance": "2027-03-01T04:59:00Z",
-    "volume": 2857378.250969,
+    "volume": 2858617.38915,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/us-cuba-effective-ceasefire-continues-through"
    },
@@ -21347,7 +21421,7 @@
    "polymarket": {
     "id": "1230652",
     "question": "Houthis capture Taiz by...? (castle)",
-    "prob": 0.5765,
+    "prob": 0.58,
     "issue": "March 31, 2027",
     "echeance": "2027-04-01T03:59:00Z",
     "volume": 1216524.138736,
@@ -21520,7 +21594,7 @@
       "titre": "Will ETH hit $1,200 before $1,700?",
       "mid": 0.375,
       "ecart_carnet": 0.01,
-      "volume": 49045.2,
+      "volume": 49045.21,
       "echeance": "2027-12-31T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -21845,7 +21919,7 @@
    "polymarket": {
     "id": "1103961",
     "question": "Oklahoma enacts data center moratorium by...?",
-    "prob": 0.335,
+    "prob": 0.325,
     "issue": "December 31, 2028",
     "echeance": "2029-01-01T04:59:00Z",
     "volume": 881841.043509,
@@ -22243,7 +22317,7 @@
     "prob": 0.225,
     "issue": "March 31, 2027",
     "echeance": "2027-04-01T03:59:00Z",
-    "volume": 4319382.404545,
+    "volume": 4319398.484085999,
     "theme": "Géopolitique",
     "url": "https://polymarket.com/event/miguel-daz-canel-out-as-leader-of-cuba-by-june-30"
    },
@@ -22384,7 +22458,7 @@
       "titre": "Will BTC trimmed mean be below $42500.00 by 11:59 PM ET on Jan 31, 2027?",
       "mid": 0.525,
       "ecart_carnet": 0.01,
-      "volume": 55534.94,
+      "volume": 55558.12,
       "echeance": "2027-02-01T04:59:59Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -22744,10 +22818,10 @@
    "polymarket": {
     "id": "1621470",
     "question": "Bitcoin price on January 2?",
-    "prob": 0.87,
+    "prob": 0.878,
     "issue": "46,000-48,000",
     "echeance": "2027-01-02T17:00:00Z",
-    "volume": 139860.15068,
+    "volume": 139910.15068,
     "theme": "Prix crypto",
     "url": "https://polymarket.com/event/bitcoin-price-on-january-2-2027"
    },
@@ -22853,7 +22927,7 @@
      "kalshi": {
       "ticker": "KXGOLDHIT-30DEC272359-3500V3850-YES",
       "titre": "Will gold hit $3,500 before $3,850?",
-      "mid": 0.81,
+      "mid": 0.82,
       "ecart_carnet": 0.1,
       "volume": 2347.53,
       "echeance": "2027-12-31T04:59:00Z",
@@ -22880,7 +22954,7 @@
      "kalshi": {
       "ticker": "KXSILVERHIT-30DEC272359-40V45-YES",
       "titre": "Will silver hit $40 before $45?",
-      "mid": 0.48,
+      "mid": 0.49,
       "ecart_carnet": 0.1,
       "volume": 1595.99,
       "echeance": "2027-12-31T04:59:00Z",
@@ -22910,7 +22984,7 @@
    "polymarket": {
     "id": "1629781",
     "question": "#3 AI lab by OpenRouter market share week of December 28?",
-    "prob": 0.7315,
+    "prob": 0.715,
     "issue": "Google",
     "echeance": "2027-01-05T17:00:00Z",
     "volume": 4410.700597,
@@ -23252,7 +23326,7 @@
     "prob": 0.9995,
     "issue": "40,000",
     "echeance": "2027-01-02T17:00:00Z",
-    "volume": 676208.925292,
+    "volume": 676368.227398,
     "theme": "Prix crypto",
     "url": "https://polymarket.com/event/bitcoin-above-on-january-2-2027"
    },
@@ -23349,7 +23423,7 @@
     "prob": 0.999,
     "issue": "1,200",
     "echeance": "2027-01-02T17:00:00Z",
-    "volume": 149313.507485,
+    "volume": 149339.547485,
     "theme": "Prix crypto",
     "url": "https://polymarket.com/event/ethereum-above-on-january-2-2027"
    },
@@ -23559,7 +23633,7 @@
      "kalshi": {
       "ticker": "KXGOLDHIT-30DEC272359-3500V3850-YES",
       "titre": "Will gold hit $3,500 before $3,850?",
-      "mid": 0.81,
+      "mid": 0.82,
       "ecart_carnet": 0.1,
       "volume": 2347.53,
       "echeance": "2027-12-31T04:59:00Z",
@@ -23586,7 +23660,7 @@
      "kalshi": {
       "ticker": "KXSILVERHIT-30DEC272359-40V45-YES",
       "titre": "Will silver hit $40 before $45?",
-      "mid": 0.48,
+      "mid": 0.49,
       "ecart_carnet": 0.1,
       "volume": 1595.99,
       "echeance": "2027-12-31T04:59:00Z",
@@ -23615,7 +23689,7 @@
       "titre": "Will ETH hit $1,200 before $1,700?",
       "mid": 0.375,
       "ecart_carnet": 0.01,
-      "volume": 49045.2,
+      "volume": 49045.21,
       "echeance": "2027-12-31T04:59:00Z",
       "sources_reglement": [
        "CF Benchmarks"
@@ -23824,7 +23898,7 @@
    "polymarket": {
     "id": "1458607",
     "question": "Best AI Lab on January 15?",
-    "prob": 0.771,
+    "prob": 0.772,
     "issue": "OpenAI",
     "echeance": "2027-01-16T04:59:00Z",
     "volume": 258310.266265,
@@ -23867,10 +23941,10 @@
    "polymarket": {
     "id": "1649375",
     "question": "What price will Bitcoin hit in January?",
-    "prob": 0.775,
+    "prob": 0.765,
     "issue": "↓ 45,000",
     "echeance": "2027-02-01T05:00:00Z",
-    "volume": 966494.967831,
+    "volume": 968548.917831,
     "theme": "Prix crypto",
     "url": "https://polymarket.com/event/what-price-will-bitcoin-hit-in-january-2027"
    },
@@ -23903,9 +23977,9 @@
      "kalshi": {
       "ticker": "KXDIESELMON-27JAN31-T4.70",
       "titre": "Will Diesel Price on January 31, 2027 be above $4.70?",
-      "mid": 0.75,
+      "mid": 0.77,
       "ecart_carnet": 0.02,
-      "volume": 8689.43,
+      "volume": 8696.85,
       "echeance": "2027-01-31T04:59:00Z",
       "sources_reglement": [
        "AAA"
@@ -23927,9 +24001,9 @@
      "kalshi": {
       "ticker": "KXDIESELMON-27JAN31-T4.60",
       "titre": "Will Diesel Price on January 31, 2027 be above $4.60?",
-      "mid": 0.835,
+      "mid": 0.845,
       "ecart_carnet": 0.03,
-      "volume": 6291.82,
+      "volume": 6291.92,
       "echeance": "2027-01-31T04:59:00Z",
       "sources_reglement": [
        "AAA"
@@ -23990,9 +24064,9 @@
      "kalshi": {
       "ticker": "KXDIESELMON-27JAN31-T4.70",
       "titre": "Will Diesel Price on January 31, 2027 be above $4.70?",
-      "mid": 0.75,
+      "mid": 0.77,
       "ecart_carnet": 0.02,
-      "volume": 8689.43,
+      "volume": 8696.85,
       "echeance": "2027-01-31T04:59:00Z",
       "sources_reglement": [
        "AAA"
@@ -24014,9 +24088,9 @@
      "kalshi": {
       "ticker": "KXDIESELMON-27JAN31-T4.60",
       "titre": "Will Diesel Price on January 31, 2027 be above $4.60?",
-      "mid": 0.835,
+      "mid": 0.845,
       "ecart_carnet": 0.03,
-      "volume": 6291.82,
+      "volume": 6291.92,
       "echeance": "2027-01-31T04:59:00Z",
       "sources_reglement": [
        "AAA"
